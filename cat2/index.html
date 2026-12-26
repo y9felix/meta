@@ -574,19 +574,20 @@
     }
 
     const tailGroup = new THREE.Group();
-    tailGroup.position.set(0.02, -1.16, -0.58);
+    tailGroup.position.set(0.02, -1.24, -0.58);
     catGroup.add(tailGroup);
     const tailData = createTaperedTube(
       [
         new THREE.Vector3(0.0, 0.0, 0.0),
-        new THREE.Vector3(-0.08, 0.04, -0.44),
-        new THREE.Vector3(-0.48, 0.24, -0.76),
-        new THREE.Vector3(-0.98, 0.60, -0.84),
-        new THREE.Vector3(-1.14, 1.00, -0.70),
-        new THREE.Vector3(-0.96, 1.36, -0.52)
+        new THREE.Vector3(0.0, 0.02, -0.44),
+        new THREE.Vector3(-0.22, 0.10, -0.82),
+        new THREE.Vector3(-0.72, 0.36, -0.96),
+        new THREE.Vector3(-1.14, 0.76, -0.94),
+        new THREE.Vector3(-1.32, 1.08, -1.04),
+        new THREE.Vector3(-1.46, 1.04, -1.18)
       ],
-      (t) => 0.13 * (1 - 0.12 * t) + 0.018 * Math.sin(t * Math.PI),
-      56,
+      (t) => 0.135 * (1 - 0.34 * t) + 0.014 * Math.sin(t * Math.PI),
+      64,
       16
     );
     addCatPart(tailData.geo, whiteMat, [0, 0, 0], [0, 0, 0], [1, 1, 1], tailGroup);
