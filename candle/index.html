@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Eternal Candle #41575</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0e0f0f;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #badge {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 18;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(108, 104, 104, 0.35);
+      background: #6c686839;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      text-decoration: none;
+      color: rgba(255, 255, 255, 0.9);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    #badge:hover {
+      border-color: rgba(255, 214, 138, 0.42);
+      background: rgba(24, 25, 26, 0.72);
+    }
+    #badge .title {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    #badge .meta {
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8c8f91;
+    }
+    #hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+      white-space: nowrap;
+    }
+    #hint.hidden { opacity: 0; }
+    #gear-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(14, 15, 15, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(255, 255, 255, 0.82);
+      cursor: pointer;
+      transition: transform 0.35s ease, border-color 0.2s ease, background 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #gear-btn:hover { border-color: rgba(255, 255, 255, 0.45); background: rgba(34, 35, 36, 0.85); }
+    #gear-btn.open svg { transform: rotate(90deg); }
+    #gear-btn svg { width: 18px; height: 18px; transition: transform 0.35s ease; }
+    #panel {
+      position: fixed;
+      top: 62px;
+      right: 16px;
+      z-index: 19;
+      width: 256px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(14, 15, 15, 0.84);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 11px;
+      touch-action: pan-y;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    .sec {
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.4);
+      margin: 11px 0 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .sec:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 5px 0;
+    }
+    .row label { color: rgba(255, 255, 255, 0.78); }
+    .val {
+      min-width: 34px;
+      text-align: right;
+      color: rgba(255, 255, 255, 0.55);
+      font-variant-numeric: tabular-nums;
+    }
+    .slider-wrap { margin: 4px 0 7px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    .switch {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .switch span::before {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .switch input:checked + span { background: rgba(255, 255, 255, 0.85); }
+    .switch input:checked + span::before { transform: translateX(14px); background: #000; }
+    #reset-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 6px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.82);
+      font: inherit;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    #reset-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.36); }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <a id="badge" href="https://t.me/nft/EternalCandle-41575" target="_blank" rel="noopener noreferrer">
+    <span class="title">Eternal Candle #41575</span>
+    <span class="meta">Evening Star · Black · Happy Smile</span>
+  </a>
+  <div id="hint">drag to rotate · scroll to zoom · tap flame</div>
+  <button id="gear-btn" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+  <div id="panel"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const defaults = {
+      lit: true,
+      bloomEnabled: true,
+      bloomStrength: 0.28,
+      bloomRadius: 0.42,
+      bloomThreshold: 0.88,
+      exposure: 0.96,
+      flameHeight: 1.00,
+      flicker: 1.00,
+      flameGlow: 0.92,
+      waxGlow: 0.72,
+      goldRoughness: 0.28,
+      haloOpacity: 0.36,
+      symbolOpacity: 0.34,
+      starsOpacity: 0.90,
+      autoRotate: true,
+      rotateSpeed: 0.55
+    };
+    const params = { ...defaults };
+
+    const SYMBOL_COLOR = '#6c6868';
+    const SYMBOL_DATA_URI = 'data:image/webp;base64,UklGRr4EAABXRUJQVlA4WAoAAAAQAAAAfwAAfwAAQUxQSFIEAAABoAVJtmnbGnudfexzbdu2bdu2bdu2bdu2bdv3GDvGfe+dveYcY80Z7+tGRMQEwF9OfSq3q5XEUgVaNMttJWPUL0SM3hTXMhUfISLeKm4Z216M/WVii7R1YKxR9a0yGJ0ftUa2cHT6O7U1koaawDqWOIEmt1hjLZp9YFigBprOa4V8DlPYhp/9kbkjVjiD5l+7s+uBgmX41UXR3twCv4lcZuf2VOiLL7MZKFybW18UH80rbaTYA4NXnB8SguOz2oESW/OaizJncyqOMl+7c8oYJSUiJaOrUrA3p70odzWf5ij3iy+fsig5JisXzzeScDQb2y1ZuJvLcJQdHJ9LW5RfmEeiYGk4m4n3B4LTPJah/IiUPMYiZWUOOWIIcDWLZGEkN20MjiJlTFYOa5G2MV01pN3NIJ+D6KmdyuUBERamO4PUnam6IfVpsrpI/sGLxv8LGVYmsj2hw/4045H+OlElZPiUxO0zA8xHM54DJqXIgRz70ixmkYOiDIsJNENZBFCkZ9GRJieH80D6kEFMKhrYy6AyTTMGq4E4zkOy0UA8j+yqNxX4LgwledIQyNu+Ivk93QMY+hdv2ER2rRzA0chdu4nsBkW8QbUpxuze3MNXRKuNwxARX2XXVsEojPWln6ZsN9DpRE21QuehibTk9c4ELtTSSDQblVZDiUNM4UYNrUTzjtzayeUQwEPaOYHCpTRTA8Uv6sX+SALW0ko3lHnf0IjtpRSsrJEMKHe6RvJIWqIRv0g5PTUCq6UEx9VJ4H0J0fVAqz5TPwtEHSkM2vVPYDa+Af8Hg/qc+vn+0Y7eeQ11GXl6bX/47ufJ3oFSMr9Gp19WVPdQkUeNFV/Q6csMEuzX0XTI9hZx1BKnxfYQNH3ZECuPwjGn+6ZTRaqeJ6NRuJTYMLH/3p9eI1AFYShzgNgKOYjouDWrdlyrhUtZJDZG2n8dd+c1yWZXzHCxNiSxRtxc1admdm9lNBcrRuf088UNs4Z2rFM8U9J4fu6xGF5BiVJlLFyr44j5247xKSRmvOciGhkcHI2mw9m8tonBZGuI8xkHEjPrJZ0MuKKESDmREs6B1LpKwFQy0qDE6nLgpBJaymgt4QhIzhmjgg9BYnE+ikVnkQVLVIDXs4pku4Hi80B6vJ8qwIgTU4aYnHoyEsW/BcmDbkpg2BEo9+pgJ5DGfae+10E0UDxSdRGFgbqV6poC/SS1jQGOa1S2HFgaG9S12sYDXLaYCD06ZYTJuRcdFltvAFf7SienUoFgyReWWuICjEfF8sADhNOHWWgo8G4dhYjlQeIYy0Q2B+5F32C0p4wyVnlTBPjH2fsMZCa2yP44YMn6UhJYIqwvKNQSJ9OC1r51BLWyC58cADqLWZUMlMsqeHYaUDCj1/38Qclcvi4pY4CiWXxaWckO6vbd9thB8mpN+4ygfK98bWYe++gQiX56YE73yslBoy4Jc5Sr2aBF+7YNq5bMmzGJHf7aClZQOCBGAAAAcAYAnQEqgACAAD5RKJJHI6KhoSCIAHAKCWlu4XSQAE9tiLxBUc9sReIKjntiLxBUc9sReIKjntiLxBNgAP7/tfQAAAAAAA==';
+    let tintedSymbolCanvas = null;
+    const symbolImg = new Image();
+    symbolImg.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = symbolImg.naturalWidth || 128;
+      c.height = symbolImg.naturalHeight || 128;
+      const cx = c.getContext('2d');
+      cx.drawImage(symbolImg, 0, 0, c.width, c.height);
+      cx.globalCompositeOperation = 'source-in';
+      cx.fillStyle = SYMBOL_COLOR;
+      cx.fillRect(0, 0, c.width, c.height);
+      tintedSymbolCanvas = c;
+      if (typeof refreshBackdrop === 'function') refreshBackdrop(params.symbolOpacity);
+    };
+    symbolImg.src = SYMBOL_DATA_URI;
+
+    function drawHappySmile(ctx, x, y, r, alpha) {
+      if (!tintedSymbolCanvas) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      const s = r * 2.05;
+      ctx.drawImage(tintedSymbolCanvas, -s * 0.5, -s * 0.5, s, s);
+      ctx.restore();
+    }
+
+    function createBackdropCanvas(symbolOpacity) {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const maxDim = 1600;
+      const rawW = Math.max(1, innerWidth * dpr);
+      const rawH = Math.max(1, innerHeight * dpr);
+      const scale = Math.min(1, maxDim / Math.max(rawW, rawH));
+      const w = Math.max(2, Math.round(rawW * scale));
+      const h = Math.max(2, Math.round(rawH * scale));
+      const minDim = Math.min(w, h);
+      const maxR = Math.hypot(w, h) * 0.5;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      const g = ctx.createRadialGradient(
+        w * 0.5, h * 0.5, 0,
+        w * 0.5, h * 0.5, maxR
+      );
+      g.addColorStop(0.0, '#363738');
+      g.addColorStop(1.0, '#0e0f0f');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      const iconUnit = minDim / 1024;
+      const rings = [
+        { radius: 0.24, count: 6, iconR: 22 * iconUnit, alpha: 0.88 },
+        { radius: 0.38, count: 10, iconR: 24 * iconUnit, alpha: 0.80 },
+        { radius: 0.53, count: 14, iconR: 22 * iconUnit, alpha: 0.66 },
+        { radius: 0.69, count: 18, iconR: 20 * iconUnit, alpha: 0.48 },
+        { radius: 0.86, count: 22, iconR: 18 * iconUnit, alpha: 0.34 }
+      ];
+
+      const cx = w * 0.5;
+      const cy = h * 0.49;
+      for (let ri = 0; ri < rings.length; ri++) {
+        const ring = rings[ri];
+        const phase = ri * 0.38;
+        for (let i = 0; i < ring.count; i++) {
+          const ang = phase + (i / ring.count) * Math.PI * 2;
+          const x = cx + Math.cos(ang) * (minDim * ring.radius);
+          const y = cy + Math.sin(ang) * (minDim * ring.radius);
+          if (x < -ring.iconR * 2 || x > w + ring.iconR * 2 || y < -ring.iconR * 2 || y > h + ring.iconR * 2) continue;
+          const tilt = Math.sin(i * 2.1 + ri) * 0.22;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(tilt);
+          drawHappySmile(ctx, 0, 0, ring.iconR, ring.alpha * symbolOpacity);
+          ctx.restore();
+        }
+      }
+
+      return canvas;
+    }
+
+    function createBackdropTexture(symbolOpacity) {
+      const tex = new THREE.CanvasTexture(createBackdropCanvas(symbolOpacity));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createGlowTexture(stops) {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      for (const [offset, color] of stops) g.addColorStop(offset, color);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createBrushedGoldMaps() {
+      const size = 256;
+      const rCanvas = document.createElement('canvas');
+      rCanvas.width = size;
+      rCanvas.height = size;
+      const rCtx = rCanvas.getContext('2d');
+
+      const bCanvas = document.createElement('canvas');
+      bCanvas.width = size;
+      bCanvas.height = size;
+      const bCtx = bCanvas.getContext('2d');
+
+      for (let y = 0; y < size; y++) {
+        const w = 0.5 + 0.5 * Math.sin(y * 0.42) * 0.5 + 0.5 * Math.sin(y * 2.3 + 0.9) * 0.25;
+        const n = ((Math.sin(y * 12.9898) * 43758.5453) % 1 + 1) % 1;
+        const t = Math.min(1, Math.max(0, w * 0.52 + n * 0.48));
+        const rv = Math.round(188 + t * 67);
+        const bv = Math.round(92 + t * 92);
+        rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+        rCtx.fillRect(0, y, size, 1);
+        bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bCtx.fillRect(0, y, size, 1);
+      }
+
+      const roughnessMap = new THREE.CanvasTexture(rCanvas);
+      roughnessMap.wrapS = THREE.RepeatWrapping;
+      roughnessMap.wrapT = THREE.RepeatWrapping;
+      roughnessMap.repeat.set(3, 2);
+
+      const bumpMap = new THREE.CanvasTexture(bCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(3, 2);
+
+      return { roughnessMap, bumpMap };
+    }
+
+    function createWaxTextures() {
+      const w = 512;
+      const h = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0.0, '#4f4e8e');
+      grad.addColorStop(0.22, '#2d2f63');
+      grad.addColorStop(0.60, '#1e2046');
+      grad.addColorStop(1.0, '#13152f');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < 420; i++) {
+        const sx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 * w;
+        const sy = ((Math.sin(i * 78.233) * 19283.4719) % 1 + 1) % 1 * h;
+        const sr = 0.6 + (((Math.sin(i * 45.164) * 32411.11) % 1 + 1) % 1) * 1.4;
+        const alpha = 0.14 + (((Math.sin(i * 93.12) * 17231.5) % 1 + 1) % 1) * 0.45;
+        ctx.fillStyle = i % 5 === 0
+          ? `rgba(255, 214, 130, ${alpha})`
+          : `rgba(182, 200, 255, ${alpha * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const emCanvas = document.createElement('canvas');
+      emCanvas.width = w;
+      emCanvas.height = h;
+      const eCtx = emCanvas.getContext('2d');
+      const eGrad = eCtx.createLinearGradient(0, 0, 0, h);
+      eGrad.addColorStop(0.0, '#ffae42');
+      eGrad.addColorStop(0.14, '#c45b18');
+      eGrad.addColorStop(0.32, '#3d1c2e');
+      eGrad.addColorStop(0.55, '#0b0a18');
+      eGrad.addColorStop(1.0, '#000000');
+      eCtx.fillStyle = eGrad;
+      eCtx.fillRect(0, 0, w, h);
+
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const emissiveMap = new THREE.CanvasTexture(emCanvas);
+      emissiveMap.colorSpace = THREE.SRGBColorSpace;
+      return { map, emissiveMap };
+    }
+
+    function createStarShape(outerR, innerR, points = 4) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      return shape;
+    }
+
+    const scene = new THREE.Scene();
+    let backdropTex = createBackdropTexture(params.symbolOpacity);
+    scene.background = backdropTex;
+    function refreshBackdrop(v) {
+      const nextTex = createBackdropTexture(v);
+      scene.background = nextTex;
+      backdropTex.dispose();
+      backdropTex = nextTex;
+    }
+
+    const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
+    function placeHeroCamera() {
+      const aspect = innerWidth / innerHeight;
+      const dist = aspect < 1
+        ? THREE.MathUtils.clamp(7.4 / Math.max(aspect, 0.52), 7.2, 14.0)
+        : 6.4;
+      const az = THREE.MathUtils.degToRad(22);
+      const el = THREE.MathUtils.degToRad(14);
+      const ce = Math.cos(el);
+      camera.position.set(
+        dist * ce * Math.sin(az),
+        dist * Math.sin(el) + 0.35,
+        dist * ce * Math.cos(az)
+      );
+      camera.lookAt(0, 0.25, 0);
+    }
+    placeHeroCamera();
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = params.exposure;
+    document.body.appendChild(renderer.domElement);
+
+    const envScene = new THREE.Scene();
+    const envDisposables = [];
+    const roomGeo = new THREE.BoxGeometry(24, 24, 24);
+    const roomMat = new THREE.MeshBasicMaterial({ color: 0x0e0f0f, side: THREE.BackSide });
+    envScene.add(new THREE.Mesh(roomGeo, roomMat));
+    envDisposables.push(roomGeo, roomMat);
+
+    const panelSpecs = [
+      { w: 10, h: 4.5, pos: [2.5, 8.5, 4.5], color: 0xffe4b8, gain: 2.8 },
+      { w: 14, h: 2.4, pos: [0, 4.2, -9.2], color: 0xdbe6ff, gain: 3.1 },
+      { w: 3.0, h: 9.0, pos: [-8.8, 1.8, 2.5], color: 0x9ab4f0, gain: 2.2 },
+      { w: 2.2, h: 7.0, pos: [8.6, 0.8, -1.8], color: 0xffd28c, gain: 2.1 },
+      { w: 12, h: 9, pos: [0, -7.5, 2.5], color: 0x26262a, gain: 0.7 }
+    ];
+    for (const p of panelSpecs) {
+      const geo = new THREE.PlaneGeometry(p.w, p.h);
+      const col = new THREE.Color(p.color).multiplyScalar(p.gain);
+      const mat = new THREE.MeshBasicMaterial({ color: col });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      mesh.lookAt(0, 0, 0);
+      envScene.add(mesh);
+      envDisposables.push(geo, mat);
+    }
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    scene.environmentIntensity = 0.72;
+    pmrem.dispose();
+    for (const d of envDisposables) d.dispose();
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(innerWidth, innerHeight),
+      params.bloomStrength,
+      params.bloomRadius,
+      params.bloomThreshold
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.target.set(0, 0.25, 0);
+    controls.minDistance = 3.0;
+    controls.maxDistance = 14.5;
+    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.autoRotate = params.autoRotate;
+    controls.autoRotateSpeed = params.rotateSpeed;
+
+    const hint = document.getElementById('hint');
+    let syncAutoRotate = null;
+    controls.addEventListener('start', () => {
+      hint.classList.add('hidden');
+      params.autoRotate = false;
+      if (syncAutoRotate) syncAutoRotate();
+    });
+
+    const { roughnessMap: goldRoughMap, bumpMap: goldBumpMap } = createBrushedGoldMaps();
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xc9963e,
+      metalness: 0.92,
+      roughness: params.goldRoughness,
+      roughnessMap: goldRoughMap,
+      bumpMap: goldBumpMap,
+      bumpScale: 0.01,
+      envMapIntensity: 0.85
+    });
+    const darkGoldMat = new THREE.MeshStandardMaterial({
+      color: 0x7c5720,
+      metalness: 0.88,
+      roughness: 0.40,
+      roughnessMap: goldRoughMap,
+      envMapIntensity: 0.78
+    });
+    const brightStarMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffd982,
+      emissive: new THREE.Color(0xffb443),
+      emissiveIntensity: 0.38,
+      metalness: 0.86,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06
+    });
+
+    const waxTex = createWaxTextures();
+    const waxMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: waxTex.map,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: waxTex.emissiveMap,
+      emissiveIntensity: params.waxGlow,
+      roughness: 0.34,
+      metalness: 0.04,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.25,
+      envMapIntensity: 0.72
+    });
+    const dripMat = new THREE.MeshPhysicalMaterial({
+      color: 0x262856,
+      emissive: new THREE.Color(0x1d1f44),
+      emissiveIntensity: 0.08,
+      roughness: 0.28,
+      metalness: 0.03,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.22
+    });
+    const poolMat = new THREE.MeshStandardMaterial({
+      color: 0xffa840,
+      emissive: new THREE.Color(0xff7d1a),
+      emissiveIntensity: 0.82,
+      roughness: 0.20,
+      metalness: 0.0
+    });
+    const wickMat = new THREE.MeshStandardMaterial({
+      color: 0x181312,
+      roughness: 0.95,
+      metalness: 0.0
+    });
+
+    const candleGroup = new THREE.Group();
+    candleGroup.position.y = -1.25;
+    scene.add(candleGroup);
+
+    const saucerProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.72, 0.0),
+      new THREE.Vector2(0.95, 0.03),
+      new THREE.Vector2(1.18, 0.10),
+      new THREE.Vector2(1.30, 0.22),
+      new THREE.Vector2(1.34, 0.29),
+      new THREE.Vector2(1.31, 0.33),
+      new THREE.Vector2(1.24, 0.31),
+      new THREE.Vector2(1.14, 0.19),
+      new THREE.Vector2(0.86, 0.11),
+      new THREE.Vector2(0.56, 0.11),
+      new THREE.Vector2(0.46, 0.16),
+      new THREE.Vector2(0.40, 0.26),
+      new THREE.Vector2(0.46, 0.32),
+      new THREE.Vector2(0.52, 0.36),
+      new THREE.Vector2(0.46, 0.41),
+      new THREE.Vector2(0.39, 0.47),
+      new THREE.Vector2(0.48, 0.56),
+      new THREE.Vector2(0.55, 0.62),
+      new THREE.Vector2(0.50, 0.67),
+      new THREE.Vector2(0.42, 0.72),
+      new THREE.Vector2(0.45, 0.80),
+      new THREE.Vector2(0.52, 0.84),
+      new THREE.Vector2(0.49, 0.87),
+      new THREE.Vector2(0.41, 0.84),
+      new THREE.Vector2(0.0, 0.80)
+    ];
+    const saucerMesh = new THREE.Mesh(new THREE.LatheGeometry(saucerProfile, 72), goldMat);
+    candleGroup.add(saucerMesh);
+
+    const rimBeadCount = 32;
+    const rimBeadGeo = new THREE.SphereGeometry(0.032, 10, 10);
+    const rimBeads = new THREE.InstancedMesh(rimBeadGeo, darkGoldMat, rimBeadCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < rimBeadCount; i++) {
+      const a = (i / rimBeadCount) * Math.PI * 2;
+      dummy.position.set(Math.cos(a) * 1.29, 0.31, Math.sin(a) * 1.29);
+      dummy.scale.set(1, 0.75, 1);
+      dummy.updateMatrix();
+      rimBeads.setMatrixAt(i, dummy.matrix);
+    }
+    rimBeads.instanceMatrix.needsUpdate = true;
+    candleGroup.add(rimBeads);
+
+    const handleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(1.22, 0.24, 0),
+      new THREE.Vector3(1.48, 0.42, 0),
+      new THREE.Vector3(1.74, 0.34, 0),
+      new THREE.Vector3(1.79, 0.16, 0),
+      new THREE.Vector3(1.62, 0.05, 0),
+      new THREE.Vector3(1.36, 0.08, 0),
+      new THREE.Vector3(1.18, 0.15, 0)
+    ]);
+    const handleMesh = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 48, 0.052, 16, false), goldMat);
+    candleGroup.add(handleMesh);
+
+    const finialGeo = new THREE.SphereGeometry(0.068, 16, 16);
+    const finialMesh = new THREE.Mesh(finialGeo, brightStarMat);
+    finialMesh.position.set(1.79, 0.18, 0);
+    candleGroup.add(finialMesh);
+
+    const candleProfile = [
+      new THREE.Vector2(0.0, 0.80),
+      new THREE.Vector2(0.39, 0.80),
+      new THREE.Vector2(0.41, 1.15),
+      new THREE.Vector2(0.405, 1.65),
+      new THREE.Vector2(0.395, 2.08),
+      new THREE.Vector2(0.41, 2.24),
+      new THREE.Vector2(0.38, 2.33),
+      new THREE.Vector2(0.32, 2.31),
+      new THREE.Vector2(0.24, 2.20),
+      new THREE.Vector2(0.12, 2.15),
+      new THREE.Vector2(0.0, 2.14)
+    ];
+    const waxMesh = new THREE.Mesh(new THREE.LatheGeometry(candleProfile, 64), waxMat);
+    candleGroup.add(waxMesh);
+
+    const poolMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.20, 0.06, 40), poolMat);
+    poolMesh.position.y = 2.18;
+    candleGroup.add(poolMesh);
+
+    const dripSpecs = [
+      { ang: 0.4, len: 0.62, r: 0.044 },
+      { ang: 1.15, len: 0.34, r: 0.036 },
+      { ang: 2.05, len: 0.78, r: 0.048 },
+      { ang: 2.85, len: 0.45, r: 0.035 },
+      { ang: 3.7, len: 0.56, r: 0.042 },
+      { ang: 4.55, len: 0.28, r: 0.034 },
+      { ang: 5.3, len: 0.70, r: 0.046 },
+      { ang: 5.95, len: 0.40, r: 0.036 }
+    ];
+    for (const d of dripSpecs) {
+      const x = Math.cos(d.ang) * 0.388;
+      const z = Math.sin(d.ang) * 0.388;
+      const stem = new THREE.Mesh(new THREE.CapsuleGeometry(d.r, d.len, 8, 12), dripMat);
+      stem.position.set(x, 2.24 - d.len * 0.5, z);
+      candleGroup.add(stem);
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(d.r * 1.15, 12, 12), dripMat);
+      bead.position.set(x, 2.24 - d.len, z);
+      candleGroup.add(bead);
+    }
+
+    const starShape = createStarShape(0.20, 0.058, 4);
+    const starGeo = new THREE.ExtrudeGeometry(starShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.01,
+      bevelSegments: 3
+    });
+    starGeo.center();
+    const emblemMesh = new THREE.Mesh(starGeo, brightStarMat);
+    emblemMesh.position.set(0, 1.56, 0.415);
+    candleGroup.add(emblemMesh);
+
+    const bandGeo = new THREE.TorusGeometry(0.408, 0.014, 12, 64);
+    bandGeo.rotateX(Math.PI / 2);
+    const bandTop = new THREE.Mesh(bandGeo, goldMat);
+    bandTop.position.y = 1.18;
+    candleGroup.add(bandTop);
+    const bandBot = new THREE.Mesh(bandGeo, goldMat);
+    bandBot.position.y = 1.08;
+    candleGroup.add(bandBot);
+
+    const miniStarShape = createStarShape(0.068, 0.022, 4);
+    const miniStarGeo = new THREE.ExtrudeGeometry(miniStarShape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.006,
+      bevelSize: 0.005,
+      bevelSegments: 2
+    });
+    miniStarGeo.center();
+    const orbitStars = [];
+    for (let i = 0; i < 6; i++) {
+      const s = new THREE.Mesh(miniStarGeo, brightStarMat.clone());
+      const rad = 0.88 + (i % 3) * 0.20;
+      const yBase = 1.62 + (i % 4) * 0.36;
+      const phase = 0.55 + (i / 6) * Math.PI * 2;
+      const speed = 0.26 + (i % 3) * 0.09;
+      s.scale.setScalar(0.70 + (i % 2) * 0.38);
+      candleGroup.add(s);
+      orbitStars.push({ mesh: s, rad, yBase, phase, speed });
+    }
+
+    const wickCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 2.16, 0),
+      new THREE.Vector3(0.01, 2.30, 0.005),
+      new THREE.Vector3(0.032, 2.41, 0.014)
+    ]);
+    const wickMesh = new THREE.Mesh(new THREE.TubeGeometry(wickCurve, 12, 0.016, 8, false), wickMat);
+    candleGroup.add(wickMesh);
+
+    const flameMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uFlicker: { value: params.flicker },
+        uGlow: { value: params.flameGlow },
+        uLit: { value: 1.0 }
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uFlicker;
+        varying vec2 vUv;
+        varying float vH;
+        void main() {
+          vUv = uv;
+          vH = clamp(position.y / 0.78, 0.0, 1.0);
+          vec3 p = position;
+          float swayX = sin(uTime * 5.2 + vH * 4.5) * 0.036 + sin(uTime * 11.7 + vH * 7.0) * 0.014;
+          float swayZ = cos(uTime * 4.4 + vH * 4.0) * 0.026 + sin(uTime * 9.3 + vH * 6.0) * 0.010;
+          p.x += swayX * vH * vH * uFlicker;
+          p.z += swayZ * vH * vH * uFlicker;
+          p.y *= 1.0 + sin(uTime * 8.1) * 0.042 * uFlicker * vH;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uGlow;
+        uniform float uLit;
+        varying vec2 vUv;
+        varying float vH;
+        void main() {
+          vec3 baseCol = vec3(0.18, 0.46, 1.0);
+          vec3 midCol = vec3(1.0, 0.80, 0.26);
+          vec3 tipCol = vec3(0.98, 0.28, 0.03);
+          vec3 col = mix(baseCol, midCol, smoothstep(0.06, 0.34, vH));
+          col = mix(col, tipCol, smoothstep(0.50, 0.94, vH));
+          float core = (1.0 - smoothstep(0.14, 0.48, vH)) * smoothstep(0.04, 0.20, vH);
+          col += vec3(0.28, 0.22, 0.08) * core;
+          float alpha = smoothstep(0.0, 0.12, vH) * (1.0 - smoothstep(0.84, 1.0, vH));
+          gl_FragColor = vec4(col * uGlow * uLit, alpha * 0.96 * uLit);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide
+    });
+
+    const flameProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.088, 0.08),
+      new THREE.Vector2(0.150, 0.23),
+      new THREE.Vector2(0.138, 0.40),
+      new THREE.Vector2(0.088, 0.56),
+      new THREE.Vector2(0.036, 0.70),
+      new THREE.Vector2(0.0, 0.78)
+    ];
+    const flameMesh = new THREE.Mesh(new THREE.LatheGeometry(flameProfile, 32), flameMat);
+    flameMesh.position.set(0.03, 2.38, 0.01);
+    candleGroup.add(flameMesh);
+
+    const flameHitMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 12, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    flameHitMesh.position.set(0.03, 2.74, 0.01);
+    candleGroup.add(flameHitMesh);
+
+    const haloTex = createGlowTexture([
+      [0.0, 'rgba(255, 206, 118, 0.46)'],
+      [0.24, 'rgba(255, 148, 48, 0.20)'],
+      [0.56, 'rgba(255, 96, 22, 0.04)'],
+      [1.0, 'rgba(0, 0, 0, 0)']
+    ]);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: haloTex,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: params.haloOpacity
+    }));
+    halo.position.set(0.03, 2.74, 0.01);
+    halo.scale.set(2.4, 2.4, 1);
+    candleGroup.add(halo);
+
+    const flameLight = new THREE.PointLight(0xffa43c, 2.2, 10, 2.0);
+    flameLight.position.set(0.03, 2.80, 0.02);
+    candleGroup.add(flameLight);
+
+    const moteCount = 34;
+    const motePositions = new Float32Array(moteCount * 3);
+    const moteSeeds = [];
+    for (let i = 0; i < moteCount; i++) {
+      moteSeeds.push({
+        angle: Math.random() * Math.PI * 2,
+        radius: 0.06 + Math.random() * 0.42,
+        speed: 0.25 + Math.random() * 0.45,
+        offset: Math.random()
+      });
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+    const moteTex = createGlowTexture([
+      [0.0, 'rgba(255, 232, 168, 1.0)'],
+      [0.4, 'rgba(255, 168, 72, 0.55)'],
+      [1.0, 'rgba(0, 0, 0, 0)']
+    ]);
+    const moteMat = new THREE.PointsMaterial({
+      map: moteTex,
+      size: 0.095,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.85
+    });
+    const motes = new THREE.Points(moteGeo, moteMat);
+    candleGroup.add(motes);
+
+    const smokeCount = 24;
+    const smokePositions = new Float32Array(smokeCount * 3);
+    const smokeSeeds = [];
+    for (let i = 0; i < smokeCount; i++) {
+      smokeSeeds.push({
+        phase: i / smokeCount,
+        drift: (Math.random() - 0.5) * 0.35,
+        swirl: Math.random() * Math.PI * 2
+      });
+    }
+    const smokeGeo = new THREE.BufferGeometry();
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePositions, 3));
+    const smokeTex = createGlowTexture([
+      [0.0, 'rgba(210, 214, 224, 0.42)'],
+      [0.5, 'rgba(165, 170, 182, 0.16)'],
+      [1.0, 'rgba(0, 0, 0, 0)']
+    ]);
+    const smokeMat = new THREE.PointsMaterial({
+      map: smokeTex,
+      size: 0.26,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.0
+    });
+    const smoke = new THREE.Points(smokeGeo, smokeMat);
+    candleGroup.add(smoke);
+
+    const keyLight = new THREE.DirectionalLight(0xffe6bd, 0.85);
+    keyLight.position.set(3.8, 5.4, 5.2);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xc8dbff, 1.05);
+    rimLight.position.set(-2.6, 4.0, -5.8);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0x8899cc, 0.34);
+    fillLight.position.set(-5.0, 1.5, 3.0);
+    scene.add(fillLight);
+
+    const hemiLight = new THREE.HemisphereLight(0x7c8cb8, 0x0e0f0f, 0.18);
+    scene.add(hemiLight);
+
+    const shadowTex = createGlowTexture([
+      [0.0, 'rgba(0, 0, 0, 0.72)'],
+      [0.45, 'rgba(0, 0, 0, 0.34)'],
+      [0.80, 'rgba(0, 0, 0, 0.08)'],
+      [1.0, 'rgba(0, 0, 0, 0)']
+    ]);
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 4.2),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -1.26;
+    shadowPlane.renderOrder = -1;
+    scene.add(shadowPlane);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0;
+    let downY = 0;
+    let syncLit = null;
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      pointer.x = (e.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      if (raycaster.intersectObject(flameHitMesh).length > 0) {
+        params.lit = !params.lit;
+        hint.classList.add('hidden');
+        if (syncLit) syncLit();
+      }
+    });
+
+    const gearBtn = document.getElementById('gear-btn');
+    const panel = document.getElementById('panel');
+
+    function setPanelOpen(open) {
+      panel.classList.toggle('open', open);
+      gearBtn.classList.toggle('open', open);
+      gearBtn.setAttribute('aria-expanded', String(open));
+    }
+
+    gearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPanelOpen(!panel.classList.contains('open'));
+    });
+    panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    panel.addEventListener('wheel', (e) => e.stopPropagation());
+    document.addEventListener('pointerdown', (e) => {
+      if (panel.classList.contains('open') && !panel.contains(e.target) && !gearBtn.contains(e.target)) {
+        setPanelOpen(false);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && panel.classList.contains('open')) setPanelOpen(false);
+    });
+
+    const syncs = [];
+    function addSection(title) {
+      const el = document.createElement('div');
+      el.className = 'sec';
+      el.textContent = title;
+      panel.appendChild(el);
+    }
+    function addToggle(key, label, onChange) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const sw = document.createElement('label');
+      sw.className = 'switch';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = params[key];
+      sw.append(input, document.createElement('span'));
+      input.addEventListener('change', () => {
+        params[key] = input.checked;
+        if (onChange) onChange(params[key]);
+      });
+      row.append(lbl, sw);
+      panel.appendChild(row);
+      const sync = () => {
+        input.checked = params[key];
+        if (onChange) onChange(params[key]);
+      };
+      syncs.push(sync);
+      return sync;
+    }
+    function addSlider(key, label, min, max, step, onChange) {
+      const wrap = document.createElement('div');
+      wrap.className = 'slider-wrap';
+      const head = document.createElement('div');
+      head.className = 'slider-head';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const val = document.createElement('span');
+      val.className = 'val';
+      const digits = step < 0.01 ? 3 : step < 0.1 ? 2 : 1;
+      const fmt = (v) => Number(v).toFixed(digits);
+      val.textContent = fmt(params[key]);
+      head.append(lbl, val);
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.value = params[key];
+      input.addEventListener('input', () => {
+        params[key] = parseFloat(input.value);
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+      wrap.append(head, input);
+      panel.appendChild(wrap);
+      syncs.push(() => {
+        input.value = params[key];
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+    }
+
+    addSection('Flame');
+    syncLit = addToggle('lit', 'Lit');
+    addSlider('flameHeight', 'Height', 0.5, 1.6, 0.02);
+    addSlider('flicker', 'Flicker', 0, 2.0, 0.05, (v) => { flameMat.uniforms.uFlicker.value = v; });
+    addSlider('flameGlow', 'Glow', 0.3, 2.4, 0.05, (v) => { flameMat.uniforms.uGlow.value = v; });
+    addSlider('haloOpacity', 'Halo', 0, 1.2, 0.02);
+
+    addSection('Bloom');
+    addToggle('bloomEnabled', 'Enabled');
+    addSlider('bloomStrength', 'Strength', 0, 1.5, 0.01, (v) => { bloomPass.strength = v; });
+    addSlider('bloomRadius', 'Radius', 0, 1.2, 0.01, (v) => { bloomPass.radius = v; });
+    addSlider('bloomThreshold', 'Threshold', 0, 1, 0.01, (v) => { bloomPass.threshold = v; });
+
+    addSection('Surface');
+    addSlider('exposure', 'Exposure', 0.5, 2.0, 0.01, (v) => { renderer.toneMappingExposure = v; });
+    addSlider('waxGlow', 'Wax Glow', 0, 1.8, 0.02);
+    addSlider('goldRoughness', 'Gold Rough', 0.08, 0.7, 0.01, (v) => { goldMat.roughness = v; });
+    addSlider('starsOpacity', 'Stars', 0, 1.5, 0.05);
+
+    addSection('Backdrop');
+    addSlider('symbolOpacity', 'Smile Pattern', 0, 0.9, 0.02, refreshBackdrop);
+
+    addSection('Motion');
+    syncAutoRotate = addToggle('autoRotate', 'Auto Rotate', (v) => { controls.autoRotate = v; });
+    addSlider('rotateSpeed', 'Rotate Speed', 0, 3.0, 0.05, (v) => { controls.autoRotateSpeed = v; });
+
+    const resetBtn = document.createElement('button');
+    resetBtn.id = 'reset-btn';
+    resetBtn.textContent = 'Reset';
+    resetBtn.addEventListener('click', () => {
+      Object.assign(params, defaults);
+      for (const s of syncs) s();
+    });
+    panel.appendChild(resetBtn);
+
+    const clock = new THREE.Clock();
+    let lastTime = 0;
+    let litBlend = 1.0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      const dt = Math.min(t - lastTime, 0.05);
+      lastTime = t;
+
+      const targetLit = params.lit ? 1.0 : 0.0;
+      litBlend += (targetLit - litBlend) * Math.min(1, dt * 6.5);
+
+      const pulse = 1.0 + (Math.sin(t * 7.3) * 0.07 + Math.sin(t * 13.1) * 0.04) * params.flicker;
+
+      flameMat.uniforms.uTime.value = t;
+      flameMat.uniforms.uLit.value = litBlend;
+      flameMesh.scale.set(
+        0.92 + pulse * 0.08,
+        params.flameHeight * (0.94 + pulse * 0.06) * Math.max(0.01, litBlend),
+        0.92 + pulse * 0.08
+      );
+      flameMesh.visible = litBlend > 0.01;
+
+      flameLight.intensity = 2.2 * params.flameGlow * pulse * litBlend;
+      flameLight.position.x = 0.03 + Math.sin(t * 6.0) * 0.02 * params.flicker;
+
+      waxMat.emissiveIntensity = params.waxGlow * (0.10 + 0.90 * litBlend * (0.92 + pulse * 0.08));
+      poolMat.emissiveIntensity = 0.82 * (0.08 + 0.92 * litBlend * pulse);
+
+      halo.material.opacity = params.haloOpacity * litBlend * (0.9 + pulse * 0.1);
+      const hs = 2.2 + pulse * 0.24 * params.flameHeight;
+      halo.scale.set(hs, hs, 1);
+
+      const mp = moteGeo.attributes.position.array;
+      for (let i = 0; i < moteCount; i++) {
+        const s = moteSeeds[i];
+        const p = (t * s.speed + s.offset) % 1.0;
+        const a = s.angle + t * 0.45 + p * 1.4;
+        const r = s.radius * (0.3 + p * 1.3);
+        mp[i * 3] = 0.03 + Math.cos(a) * r;
+        mp[i * 3 + 1] = 2.55 + p * 1.85;
+        mp[i * 3 + 2] = 0.01 + Math.sin(a) * r;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
+      moteMat.opacity = 0.78 * litBlend;
+
+      const sp = smokeGeo.attributes.position.array;
+      for (let i = 0; i < smokeCount; i++) {
+        const s = smokeSeeds[i];
+        const p = (t * 0.36 + s.phase) % 1.0;
+        sp[i * 3] = 0.03 + Math.sin(t * 1.4 + s.swirl + p * 3.5) * 0.18 * p + s.drift * p;
+        sp[i * 3 + 1] = 2.45 + p * 1.65;
+        sp[i * 3 + 2] = 0.01 + Math.cos(t * 1.1 + s.swirl + p * 2.8) * 0.12 * p;
+      }
+      smokeGeo.attributes.position.needsUpdate = true;
+      smokeMat.opacity = (1.0 - litBlend) * 0.55;
+
+      for (const s of orbitStars) {
+        const a = s.phase + t * s.speed;
+        s.mesh.position.set(
+          Math.cos(a) * s.rad,
+          s.yBase + Math.sin(t * 1.3 + s.phase) * 0.14,
+          Math.sin(a) * s.rad
+        );
+        s.mesh.lookAt(camera.position);
+        s.mesh.rotation.z += Math.sin(t * 1.1 + s.phase) * 0.12;
+        s.mesh.material.emissiveIntensity = params.starsOpacity * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.4 + s.phase * 2.0)));
+      }
+
+      controls.update();
+      if (params.bloomEnabled) composer.render();
+      else renderer.render(scene, camera);
+    }
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+      bloomPass.resolution.set(innerWidth, innerHeight);
+      const pr = Math.min(devicePixelRatio, 2);
+      renderer.setPixelRatio(pr);
+      composer.setPixelRatio(pr);
+      refreshBackdrop(params.symbolOpacity);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
