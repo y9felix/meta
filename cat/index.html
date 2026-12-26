@@ -189,143 +189,92 @@
       metalness: 0.05
     });
 
-    const auraShellMat = new THREE.ShaderMaterial({
+    const innerHaloMat = new THREE.SpriteMaterial({
+      map: createGlowTexture([
+        [0.0, 0.50],
+        [0.18, 0.34],
+        [0.36, 0.19],
+        [0.56, 0.08],
+        [0.78, 0.02],
+        [1.0, 0.0]
+      ]),
+      color: 0xffffff,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.BackSide,
-      uniforms: {
-        uTime: { value: 0 },
-        uIntensity: { value: 0.62 }
-      },
-      vertexShader: `
-        varying vec3 vNormal;
-        varying vec3 vViewPos;
-        void main() {
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          vViewPos = -mvPos.xyz;
-          vNormal = normalize(normalMatrix * normal);
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform float uIntensity;
-        varying vec3 vNormal;
-        varying vec3 vViewPos;
-        void main() {
-          vec3 normal = normalize(vNormal);
-          vec3 viewDir = normalize(vViewPos);
-          float rim = 1.0 - max(dot(-normal, viewDir), 0.0);
-          float glow = pow(clamp(rim, 0.0, 1.0), 2.15);
-          float pulse = 0.88 + 0.12 * sin(uTime * 1.9);
-          gl_FragColor = vec4(vec3(1.0), glow * uIntensity * pulse);
-        }
-      `
+      opacity: 0.9
     });
 
-    const rimMat = new THREE.ShaderMaterial({
+    const outerHaloMat = new THREE.SpriteMaterial({
+      map: createGlowTexture([
+        [0.0, 0.22],
+        [0.24, 0.14],
+        [0.50, 0.06],
+        [0.76, 0.015],
+        [1.0, 0.0]
+      ]),
+      color: 0xffffff,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: {
-        uTime: { value: 0 }
-      },
-      vertexShader: `
-        varying vec3 vNormal;
-        varying vec3 vViewPos;
-        void main() {
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          vViewPos = -mvPos.xyz;
-          vNormal = normalize(normalMatrix * normal);
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        varying vec3 vNormal;
-        varying vec3 vViewPos;
-        void main() {
-          float fresnel = pow(1.0 - max(dot(normalize(vNormal), normalize(vViewPos)), 0.0), 2.6);
-          float pulse = 0.86 + 0.14 * sin(uTime * 1.9 + 0.6);
-          gl_FragColor = vec4(vec3(1.0), fresnel * 0.82 * pulse);
-        }
-      `
+      opacity: 0.85
     });
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
     keyLight.position.set(3, 5, 6);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xd8d8d8, 0.7);
+    const fillLight = new THREE.DirectionalLight(0xd8d8d8, 0.72);
     fillLight.position.set(-5, 2, -4);
     scene.add(fillLight);
 
-    const backLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    const backLight = new THREE.DirectionalLight(0xffffff, 1.25);
     backLight.position.set(0, 4, -7);
     scene.add(backLight);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
     scene.add(ambient);
 
     const catGroup = new THREE.Group();
     scene.add(catGroup);
 
-    const auraGroup = new THREE.Group();
-    catGroup.add(auraGroup);
-
-    function addCatPart(geometry, material = whiteMat, position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1], withAura = true) {
+    function addCatPart(geometry, material = whiteMat, position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1]) {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(...position);
       mesh.rotation.set(...rotation);
       mesh.scale.set(...scale);
       catGroup.add(mesh);
-
-      if (withAura) {
-        const rim = new THREE.Mesh(geometry, rimMat);
-        rim.position.copy(mesh.position);
-        rim.rotation.copy(mesh.rotation);
-        rim.scale.set(scale[0] * 1.008, scale[1] * 1.008, scale[2] * 1.008);
-        catGroup.add(rim);
-
-        const shell = new THREE.Mesh(geometry, auraShellMat);
-        shell.position.copy(mesh.position);
-        shell.rotation.copy(mesh.rotation);
-        shell.scale.set(scale[0] * 1.11, scale[1] * 1.11, scale[2] * 1.11);
-        auraGroup.add(shell);
-      }
       return mesh;
     }
 
     const headGeo = new THREE.SphereGeometry(1.0, 48, 36);
-    addCatPart(headGeo, whiteMat, [0, 0.85, 0], [0.02, 0, 0.03], [1.14, 0.90, 0.92]);
+    addCatPart(headGeo, whiteMat, [0, 0.85, 0], [0.02, 0, 0.02], [1.14, 0.90, 0.92]);
 
-    function createEarGeometry(side) {
+    function createEarGeometry() {
       const shape = new THREE.Shape();
-      shape.moveTo(-0.52, -0.35);
-      shape.quadraticCurveTo(-0.78, 0.25, -0.18 * side, 0.92);
-      shape.quadraticCurveTo(0.32 * side, 1.04, 0.56 * side, 0.42);
-      shape.quadraticCurveTo(0.72 * side, -0.12, 0.48, -0.38);
-      shape.quadraticCurveTo(0, -0.45, -0.52, -0.35);
+      shape.moveTo(-0.58, -0.42);
+      shape.quadraticCurveTo(-0.62, 0.16, -0.14, 0.88);
+      shape.quadraticCurveTo(0.0, 1.06, 0.16, 0.86);
+      shape.quadraticCurveTo(0.60, 0.18, 0.58, -0.42);
+      shape.quadraticCurveTo(0.0, -0.58, -0.58, -0.42);
 
       const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.26,
+        depth: 0.24,
         bevelEnabled: true,
-        bevelSegments: 10,
-        steps: 2,
-        bevelSize: 0.14,
-        bevelThickness: 0.16,
-        curveSegments: 24
+        bevelSegments: 12,
+        steps: 1,
+        bevelSize: 0.16,
+        bevelThickness: 0.18,
+        curveSegments: 28
       });
       geo.center();
       return geo;
     }
 
-    const leftEarGeo = createEarGeometry(-1);
-    const rightEarGeo = createEarGeometry(1);
+    const earGeo = createEarGeometry();
 
-    addCatPart(leftEarGeo, whiteMat, [-0.94, 1.48, -0.02], [-0.08, 0.16, 0.92], [1.08, 1.08, 0.82]);
-    addCatPart(rightEarGeo, whiteMat, [0.98, 1.56, -0.02], [-0.08, -0.14, -0.84], [1.16, 1.12, 0.84]);
+    addCatPart(earGeo, whiteMat, [-0.90, 1.46, -0.02], [-0.08, 0.14, 1.02], [1.02, 1.12, 0.82]);
+    addCatPart(earGeo, whiteMat, [0.92, 1.50, -0.02], [-0.08, -0.14, -0.96], [1.08, 1.18, 0.82]);
 
     const bodyPts = [
       new THREE.Vector2(0.0, -1.62),
@@ -419,7 +368,7 @@
         10
       );
       addCatPart(w.geo, whiteMat, [0, 0, 0], [0, 0, 0], [1, 1, 1]);
-      addCatPart(new THREE.SphereGeometry(w.tipR, 10, 8), whiteMat, w.tip.toArray(), [0, 0, 0], [1, 1, 1], false);
+      addCatPart(new THREE.SphereGeometry(w.tipR, 10, 8), whiteMat, w.tip.toArray(), [0, 0, 0], [1, 1, 1]);
     }
 
     const eyeGeo = new THREE.SphereGeometry(0.28, 32, 24);
@@ -465,42 +414,14 @@
     nose.rotation.set(-0.08, 0, 0.02);
     catGroup.add(nose);
 
-    const innerGlowTex = createGlowTexture([
-      [0.0, 0.62],
-      [0.24, 0.40],
-      [0.52, 0.16],
-      [0.78, 0.05],
-      [1.0, 0.0]
-    ]);
-    const outerGlowTex = createGlowTexture([
-      [0.0, 0.28],
-      [0.32, 0.16],
-      [0.64, 0.05],
-      [1.0, 0.0]
-    ]);
-
-    const innerHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: innerGlowTex,
-      color: 0xffffff,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.92
-    }));
-    innerHalo.scale.set(6.4, 6.6, 1);
-    innerHalo.position.set(0, 0.18, -0.8);
+    const innerHalo = new THREE.Sprite(innerHaloMat);
+    innerHalo.scale.set(6.8, 7.0, 1);
+    innerHalo.position.set(0, 0.16, -0.9);
     catGroup.add(innerHalo);
 
-    const outerHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: outerGlowTex,
-      color: 0xffffff,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.85
-    }));
-    outerHalo.scale.set(11.0, 11.4, 1);
-    outerHalo.position.set(0, 0.12, -1.6);
+    const outerHalo = new THREE.Sprite(outerHaloMat);
+    outerHalo.scale.set(12.2, 12.6, 1);
+    outerHalo.position.set(0, 0.10, -1.8);
     catGroup.add(outerHalo);
 
     const starCount = 2600;
@@ -637,15 +558,13 @@
       const t = clock.getElapsedTime();
 
       catGroup.position.y = Math.sin(t * 1.1) * 0.11;
-      auraShellMat.uniforms.uTime.value = t;
-      rimMat.uniforms.uTime.value = t;
       starMat.uniforms.uTime.value = t;
       dustMat.uniforms.uTime.value = t;
 
       const pulse = 1.0 + Math.sin(t * 1.45) * 0.055;
-      innerHalo.scale.set(6.4 * pulse, 6.6 * pulse, 1);
-      innerHalo.material.opacity = 0.86 + Math.sin(t * 1.45) * 0.09;
-      outerHalo.scale.set(11.0 * (1.0 + Math.sin(t * 0.9) * 0.04), 11.4 * (1.0 + Math.sin(t * 0.9) * 0.04), 1);
+      innerHalo.scale.set(6.8 * pulse, 7.0 * pulse, 1);
+      innerHalo.material.opacity = 0.84 + Math.sin(t * 1.45) * 0.10;
+      outerHalo.scale.set(12.2 * (1.0 + Math.sin(t * 0.9) * 0.04), 12.6 * (1.0 + Math.sin(t * 0.9) * 0.04), 1);
 
       for (const s of sparkles) {
         const sc = s.size * (0.76 + 0.34 * Math.sin(t * s.speed + s.phase));
