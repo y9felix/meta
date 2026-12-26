@@ -210,6 +210,7 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
@@ -413,12 +414,15 @@
     const catGroup = new THREE.Group();
     scene.add(catGroup);
 
+    const proceduralCat = new THREE.Group();
+    catGroup.add(proceduralCat);
+
     function addCatPart(geometry, material = whiteMat, position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1]) {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(...position);
       mesh.rotation.set(...rotation);
       mesh.scale.set(...scale);
-      catGroup.add(mesh);
+      proceduralCat.add(mesh);
       return mesh;
     }
 
@@ -551,25 +555,25 @@
     leftEye.position.set(-0.46, 0.88, 0.78);
     leftEye.rotation.set(0.05, -0.24, 0.06);
     leftEye.scale.set(0.92, 1.56, 0.42);
-    catGroup.add(leftEye);
+    proceduralCat.add(leftEye);
 
     const leftEyeRim = new THREE.Mesh(eyeGeo, eyeRimMat);
     leftEyeRim.position.copy(leftEye.position);
     leftEyeRim.rotation.copy(leftEye.rotation);
     leftEyeRim.scale.set(1.04, 1.66, 0.46);
-    catGroup.add(leftEyeRim);
+    proceduralCat.add(leftEyeRim);
 
     const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
     rightEye.position.set(0.42, 0.90, 0.79);
     rightEye.rotation.set(0.05, 0.22, -0.05);
     rightEye.scale.set(1.02, 1.62, 0.42);
-    catGroup.add(rightEye);
+    proceduralCat.add(rightEye);
 
     const rightEyeRim = new THREE.Mesh(eyeGeo, eyeRimMat);
     rightEyeRim.position.copy(rightEye.position);
     rightEyeRim.rotation.copy(rightEye.rotation);
     rightEyeRim.scale.set(1.14, 1.72, 0.46);
-    catGroup.add(rightEyeRim);
+    proceduralCat.add(rightEyeRim);
 
     const noseShape = new THREE.Shape();
     noseShape.moveTo(-0.12, 0.06);
@@ -587,7 +591,26 @@
     const nose = new THREE.Mesh(noseGeo, noseMat);
     nose.position.set(-0.01, 0.56, 0.91);
     nose.rotation.set(-0.08, 0, 0.02);
-    catGroup.add(nose);
+    proceduralCat.add(nose);
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      './cat.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const s = 3.8 / maxDim;
+        model.scale.setScalar(s);
+        model.position.set(-center.x * s, -center.y * s + 0.15, -center.z * s);
+        proceduralCat.visible = false;
+        catGroup.add(model);
+      },
+      undefined,
+      () => {}
+    );
 
     const innerHalo = new THREE.Sprite(innerHaloMat);
     innerHalo.scale.set(5.1, 5.3, 1);
