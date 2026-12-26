@@ -574,17 +574,19 @@
     }
 
     const tailGroup = new THREE.Group();
+    tailGroup.position.set(0.02, -1.16, -0.58);
     catGroup.add(tailGroup);
     const tailData = createTaperedTube(
       [
-        new THREE.Vector3(-0.34, -0.62, -0.22),
-        new THREE.Vector3(-0.68, -0.58, -0.24),
-        new THREE.Vector3(-0.90, -0.28, -0.20),
-        new THREE.Vector3(-0.92, 0.06, -0.14),
-        new THREE.Vector3(-0.76, 0.26, -0.08)
+        new THREE.Vector3(0.0, 0.0, 0.0),
+        new THREE.Vector3(-0.08, 0.04, -0.44),
+        new THREE.Vector3(-0.48, 0.24, -0.76),
+        new THREE.Vector3(-0.98, 0.60, -0.84),
+        new THREE.Vector3(-1.14, 1.00, -0.70),
+        new THREE.Vector3(-0.96, 1.36, -0.52)
       ],
-      (t) => 0.13 * (1 - 0.10 * t) + 0.02 * Math.sin(t * Math.PI),
-      40,
+      (t) => 0.13 * (1 - 0.12 * t) + 0.018 * Math.sin(t * Math.PI),
+      56,
       16
     );
     addCatPart(tailData.geo, whiteMat, [0, 0, 0], [0, 0, 0], [1, 1, 1], tailGroup);
@@ -1002,7 +1004,8 @@
       const bobY = Math.sin(t * 1.1) * params.bobAmp;
       catGroup.position.y = bobY;
       ahogeGroup.rotation.z = Math.sin(t * 1.7) * 0.045;
-      tailGroup.rotation.z = Math.sin(t * 1.35 + 0.6) * 0.03;
+      tailGroup.rotation.y = Math.sin(t * 1.35 + 0.6) * 0.04;
+      tailGroup.rotation.z = Math.sin(t * 1.35 + 0.6) * 0.025;
 
       starMat.uniforms.uTime.value = t;
       dustMat.uniforms.uTime.value = t;
