@@ -105,6 +105,8 @@
       color: rgba(255, 255, 255, 0.88);
       font-size: 11px;
       touch-action: pan-y;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
       opacity: 0;
       transform: translateY(-6px) scale(0.98);
       pointer-events: none;
@@ -255,7 +257,7 @@
       exposure: 0.96,
       flameHeight: 1.00,
       flicker: 1.00,
-      flameGlow: 0.92,
+      flameGlow: 0.90,
       waxGlow: 0.72,
       goldRoughness: 0.28,
       haloOpacity: 0.36,
@@ -471,10 +473,69 @@
 
     const scene = new THREE.Scene();
     let backdropTex = createBackdropTexture(params.symbolOpacity);
-    scene.background = backdropTex;
+    const bgMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: backdropTex },
+        uExposure: { value: params.exposure },
+        uUseInvACES: { value: params.bloomEnabled ? 1.0 : 0.0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.9999, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform float uExposure;
+        uniform float uUseInvACES;
+        varying vec2 vUv;
+        const mat3 InvACESOutputMat = mat3(
+          vec3(0.64304, 0.05927, 0.00596),
+          vec3(0.31119, 0.93144, 0.06393),
+          vec3(0.04578, 0.00929, 0.93012)
+        );
+        const mat3 InvACESInputMat = mat3(
+          vec3(1.76474, -0.14703, -0.03634),
+          vec3(-0.67578, 1.16025, -0.16244),
+          vec3(-0.08896, -0.01322, 1.19877)
+        );
+        vec3 invACES(vec3 target, float exposure) {
+          vec3 t = InvACESOutputMat * clamp(target, 0.0, 0.999);
+          vec3 v = vec3(0.0);
+          for (int c = 0; c < 3; c++) {
+            float lo = 0.0;
+            float hi = 4.0;
+            for (int i = 0; i < 12; i++) {
+              float m = 0.5 * (lo + hi);
+              float a = m * (m + 0.0245786) - 0.000090537;
+              float b = m * (0.983729 * m + 0.4329510) + 0.238081;
+              if (a / b < t[c]) lo = m;
+              else hi = m;
+            }
+            v[c] = 0.5 * (lo + hi);
+          }
+          return max(vec3(0.0), InvACESInputMat * v) * (0.6 / max(exposure, 0.01));
+        }
+        void main() {
+          vec3 target = texture2D(uTex, vUv).rgb;
+          vec3 srgb = mix(12.92 * target, 1.055 * pow(max(target, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), target));
+          vec3 outCol = uUseInvACES > 0.5 ? invACES(target, uExposure) : srgb;
+          gl_FragColor = vec4(outCol, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+    bgQuad.frustumCulled = false;
+    bgQuad.renderOrder = -1000;
+    scene.add(bgQuad);
     function refreshBackdrop(v) {
       const nextTex = createBackdropTexture(v);
-      scene.background = nextTex;
+      bgMat.uniforms.uTex.value = nextTex;
       backdropTex.dispose();
       backdropTex = nextTex;
     }
@@ -1077,13 +1138,16 @@
     addSlider('haloOpacity', 'Halo', 0, 1.2, 0.02);
 
     addSection('Bloom');
-    addToggle('bloomEnabled', 'Enabled');
+    addToggle('bloomEnabled', 'Enabled', (v) => { bgMat.uniforms.uUseInvACES.value = v ? 1.0 : 0.0; });
     addSlider('bloomStrength', 'Strength', 0, 1.5, 0.01, (v) => { bloomPass.strength = v; });
     addSlider('bloomRadius', 'Radius', 0, 1.2, 0.01, (v) => { bloomPass.radius = v; });
     addSlider('bloomThreshold', 'Threshold', 0, 1, 0.01, (v) => { bloomPass.threshold = v; });
 
     addSection('Surface');
-    addSlider('exposure', 'Exposure', 0.5, 2.0, 0.01, (v) => { renderer.toneMappingExposure = v; });
+    addSlider('exposure', 'Exposure', 0.5, 2.0, 0.01, (v) => {
+      renderer.toneMappingExposure = v;
+      bgMat.uniforms.uExposure.value = v;
+    });
     addSlider('waxGlow', 'Wax Glow', 0, 1.8, 0.02);
     addSlider('goldRoughness', 'Gold Rough', 0.08, 0.7, 0.01, (v) => { goldMat.roughness = v; });
     addSlider('starsOpacity', 'Stars', 0, 1.5, 0.05);
