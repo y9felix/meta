@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>apple</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040806;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas.dragging { cursor: grabbing; }
+    #hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+      white-space: nowrap;
+    }
+    #hint.hidden { opacity: 0; }
+    #gear-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(12, 14, 20, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(255, 255, 255, 0.82);
+      cursor: pointer;
+      transition: transform 0.35s ease, border-color 0.2s ease, background 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #gear-btn:hover { border-color: rgba(255, 255, 255, 0.45); background: rgba(28, 32, 42, 0.85); }
+    #gear-btn.open svg { transform: rotate(90deg); }
+    #gear-btn svg { width: 18px; height: 18px; transition: transform 0.35s ease; }
+    #panel {
+      position: fixed;
+      top: 62px;
+      right: 16px;
+      z-index: 19;
+      width: 256px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 12, 18, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 11px;
+      touch-action: pan-y;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    .sec {
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.4);
+      margin: 11px 0 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .sec:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 5px 0;
+    }
+    .row label { color: rgba(255, 255, 255, 0.78); }
+    .val {
+      min-width: 34px;
+      text-align: right;
+      color: rgba(255, 255, 255, 0.55);
+      font-variant-numeric: tabular-nums;
+    }
+    .slider-wrap { margin: 4px 0 7px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    .switch {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .switch span::before {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .switch input:checked + span { background: rgba(255, 255, 255, 0.85); }
+    .switch input:checked + span::before { transform: translateX(14px); background: #000; }
+    #reset-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 6px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.82);
+      font: inherit;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    #reset-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.36); }
+    .variants { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .variant-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.055);
+      color: rgba(255, 255, 255, 0.85);
+      font: inherit;
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      padding: 8px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .variant-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); }
+    .variant-btn.active { background: #f5f5f7; border-color: #f5f5f7; color: #111; }
+    .variant-btn.loading { opacity: 0.5; }
+    .credits { margin-top: 8px; font-size: 9px; line-height: 1.45; letter-spacing: 0.03em; color: rgba(255, 255, 255, 0.32); }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="hint">drag to rotate · scroll to zoom</div>
+  <button id="gear-btn" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+  <div id="panel"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+    import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const defaults = {
+      bloomEnabled: true,
+      bloomStrength: 0.12,
+      bloomRadius: 0.45,
+      bloomThreshold: 0.92,
+      exposure: 0.9,
+      roughness: 1.0,
+      clearcoat: 0.12,
+      sheen: 0.06,
+      envIntensity: 1.1,
+      haloOpacity: 0.45,
+      autoRotate: true,
+      rotateSpeed: 0.6,
+      bobAmp: 0.06
+    };
+    const params = { ...defaults };
+
+    const VARIANTS = [
+      { id: 'orchard', name: 'Orchard', url: './models/orchard.glb' },
+      { id: 'picnic', name: 'Picnic', url: './models/picnic.glb' },
+      { id: 'blush', name: 'Blush', url: './models/blush.glb' },
+      { id: 'red', name: 'Red', url: './models/red.glb' },
+      { id: 'gloss', name: 'Gloss', url: './models/gloss.glb' },
+      { id: 'russet', name: 'Ripened', url: './models/russet.glb' },
+      { id: 'green', name: 'Green', url: './models/green.glb' }
+    ];
+    const TARGET_HEIGHT = 2.3;
+
+    function createBackdropTexture() {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size * 0.5, size * 0.46, size * 0.03, size * 0.5, size * 0.5, size * 0.72);
+      g.addColorStop(0.0, '#241812');
+      g.addColorStop(0.34, '#110c09');
+      g.addColorStop(0.7, '#060505');
+      g.addColorStop(1.0, '#010101');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createHaloTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0.0, 'rgba(255, 196, 150, 0.22)');
+      g.addColorStop(0.32, 'rgba(220, 140, 95, 0.1)');
+      g.addColorStop(0.64, 'rgba(130, 80, 55, 0.03)');
+      g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createShadowTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size * 0.48);
+      g.addColorStop(0.0, 'rgba(0, 0, 0, 0.68)');
+      g.addColorStop(0.45, 'rgba(0, 0, 0, 0.32)');
+      g.addColorStop(0.78, 'rgba(0, 0, 0, 0.07)');
+      g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = createBackdropTexture();
+
+    const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
+    const camTarget = new THREE.Vector3(0, 0.02, 0);
+    function placeHeroCamera() {
+      const aspect = innerWidth / innerHeight;
+      const halfTan = Math.tan(THREE.MathUtils.degToRad(19));
+      const dist = aspect < 1
+        ? Math.max(5.6, 3.4 / (aspect * 2 * halfTan))
+        : 5.6;
+      const az = THREE.MathUtils.degToRad(18);
+      const el = THREE.MathUtils.degToRad(10);
+      const ce = Math.cos(el);
+      camera.position.set(
+        camTarget.x + dist * ce * Math.sin(az),
+        camTarget.y + dist * Math.sin(el),
+        camTarget.z + dist * ce * Math.cos(az)
+      );
+      camera.lookAt(camTarget);
+    }
+    placeHeroCamera();
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = params.exposure;
+    document.body.appendChild(renderer.domElement);
+
+    const envScene = new THREE.Scene();
+    const envDisposables = [];
+    const roomGeo = new THREE.BoxGeometry(24, 24, 24);
+    const roomMat = new THREE.MeshBasicMaterial({ color: 0x0b0807, side: THREE.BackSide });
+    envScene.add(new THREE.Mesh(roomGeo, roomMat));
+    envDisposables.push(roomGeo, roomMat);
+
+    const panelSpecs = [
+      { w: 10, h: 6, pos: [3, 7, 4], color: 0xfff0dc, gain: 3.2 },
+      { w: 14, h: 2.5, pos: [0, 4.5, -9], color: 0xdfeaff, gain: 3.6 },
+      { w: 3, h: 8, pos: [-8, 1.5, 2.5], color: 0xffd4ad, gain: 2.2 },
+      { w: 2, h: 6, pos: [8.5, 0.8, -1], color: 0xe8f0ff, gain: 1.8 },
+      { w: 12, h: 9, pos: [0, -7, 2], color: 0x2a1d16, gain: 0.5 }
+    ];
+    for (const p of panelSpecs) {
+      const geo = new THREE.PlaneGeometry(p.w, p.h);
+      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(p.color).multiplyScalar(p.gain) });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      mesh.lookAt(0, 0, 0);
+      envScene.add(mesh);
+      envDisposables.push(geo, mat);
+    }
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    scene.environmentIntensity = params.envIntensity;
+    pmrem.dispose();
+    for (const d of envDisposables) d.dispose();
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(innerWidth, innerHeight),
+      params.bloomStrength,
+      params.bloomRadius,
+      params.bloomThreshold
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.enableRotate = false;
+    controls.minDistance = 3.4;
+    controls.maxDistance = 12.5;
+    controls.target.copy(camTarget);
+    controls.update();
+
+    const hint = document.getElementById('hint');
+    let syncAutoRotate = null;
+    controls.addEventListener('start', () => {
+      hint.classList.add('hidden');
+      params.autoRotate = false;
+      if (syncAutoRotate) syncAutoRotate();
+    });
+
+    const keyLight = new THREE.DirectionalLight(0xfff1de, 2.4);
+    keyLight.position.set(4.0, 5.5, 5.0);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xb8ccff, 0.5);
+    fillLight.position.set(-5.0, 1.5, 3.5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xf3f8ff, 1.8);
+    rimLight.position.set(-1.0, 4.0, -6.0);
+    scene.add(rimLight);
+
+    const kickerLight = new THREE.DirectionalLight(0xffb88a, 0.5);
+    kickerLight.position.set(4.0, -3.0, 2.5);
+    scene.add(kickerLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xdde7e0, 0x0b0806, 0.16);
+    scene.add(hemiLight);
+    const appleGroup = new THREE.Group();
+    scene.add(appleGroup);
+
+    const shadowGeo = new THREE.PlaneGeometry(4.4, 4.4);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: createShadowTexture(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.75
+    });
+    const shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -1.46;
+    shadowPlane.renderOrder = -1;
+    scene.add(shadowPlane);
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createHaloTexture(),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: params.haloOpacity
+    }));
+    halo.scale.set(5.6, 5.6, 1);
+    halo.position.y = -0.05;
+    halo.renderOrder = -1;
+    scene.add(halo);
+
+    const gltfLoader = new GLTFLoader();
+    const ktx2Loader = new KTX2Loader()
+      .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/')
+      .detectSupport(renderer);
+    gltfLoader.setKTX2Loader(ktx2Loader);
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+
+    const allMaterials = [];
+    const cache = new Map();
+    const pending = new Map();
+    let activeVariantId = null;
+    let loadToken = 0;
+    let variantButtons = new Map();
+
+    function convertMaterial(src) {
+      const mat = new THREE.MeshPhysicalMaterial({
+        map: src.map || null,
+        normalMap: src.normalMap || null,
+        normalScale: src.normalScale ? src.normalScale.clone() : new THREE.Vector2(1, 1),
+        roughnessMap: src.roughnessMap || null,
+        metalnessMap: src.metalnessMap || null,
+        aoMap: src.aoMap || null,
+        color: src.color ? src.color.clone() : new THREE.Color(0xffffff),
+        roughness: params.roughness,
+        metalness: src.metalness ?? 0,
+        clearcoat: params.clearcoat,
+        clearcoatRoughness: 0.1,
+        sheen: params.sheen,
+        sheenColor: new THREE.Color(0xff8a6a),
+        sheenRoughness: 0.55,
+        envMapIntensity: 1.1,
+        side: src.side ?? THREE.FrontSide,
+        transparent: src.transparent ?? false,
+        opacity: src.opacity ?? 1
+      });
+      allMaterials.push(mat);
+      src.dispose();
+      return mat;
+    }
+
+    function prepareVariant(root) {
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const holder = new THREE.Group();
+      const inner = new THREE.Group();
+      inner.add(root);
+      inner.position.copy(center).multiplyScalar(-1);
+      holder.add(inner);
+      holder.scale.setScalar(TARGET_HEIGHT / Math.max(size.y, 1e-6));
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.material = Array.isArray(obj.material) ? obj.material.map(convertMaterial) : convertMaterial(obj.material);
+      });
+      return holder;
+    }
+
+    function fetchVariant(id) {
+      if (cache.has(id)) return Promise.resolve(cache.get(id));
+      if (pending.has(id)) return pending.get(id);
+      const def = VARIANTS.find((v) => v.id === id);
+      const p = gltfLoader.loadAsync(def.url).then((gltf) => {
+        const holder = prepareVariant(gltf.scene);
+        holder.visible = false;
+        appleGroup.add(holder);
+        cache.set(id, holder);
+        pending.delete(id);
+        return holder;
+      }).catch((err) => {
+        pending.delete(id);
+        throw err;
+      });
+      pending.set(id, p);
+      return p;
+    }
+
+    function updateVariantButtons(loadingId = null) {
+      for (const [id, btn] of variantButtons) {
+        btn.classList.toggle('active', id === activeVariantId);
+        btn.classList.toggle('loading', id === loadingId);
+      }
+    }
+
+    async function selectVariant(id) {
+      const token = ++loadToken;
+      activeVariantId = id;
+      updateVariantButtons(id);
+      try {
+        await fetchVariant(id);
+        if (token !== loadToken) return;
+        for (const [key, holder] of cache) holder.visible = key === id;
+        updateVariantButtons();
+      } catch (err) {
+        console.warn('Failed to load variant', id, err);
+        if (token === loadToken) updateVariantButtons();
+      }
+    }
+
+    function updateMaterials() {
+      for (const m of allMaterials) {
+        m.roughness = params.roughness;
+        m.clearcoat = params.clearcoat;
+        m.sheen = params.sheen;
+      }
+    }
+
+    const gearBtn = document.getElementById('gear-btn');
+    const panel = document.getElementById('panel');
+
+    function setPanelOpen(open) {
+      panel.classList.toggle('open', open);
+      gearBtn.classList.toggle('open', open);
+      gearBtn.setAttribute('aria-expanded', String(open));
+    }
+
+    gearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPanelOpen(!panel.classList.contains('open'));
+    });
+    panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    panel.addEventListener('wheel', (e) => e.stopPropagation());
+    document.addEventListener('pointerdown', (e) => {
+      if (panel.classList.contains('open') && !panel.contains(e.target) && !gearBtn.contains(e.target)) {
+        setPanelOpen(false);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && panel.classList.contains('open')) {
+        setPanelOpen(false);
+      }
+    });
+
+    const syncs = [];
+    function addSection(title) {
+      const el = document.createElement('div');
+      el.className = 'sec';
+      el.textContent = title;
+      panel.appendChild(el);
+    }
+    function addToggle(key, label, onChange) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const sw = document.createElement('label');
+      sw.className = 'switch';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = params[key];
+      sw.append(input, document.createElement('span'));
+      input.addEventListener('change', () => {
+        params[key] = input.checked;
+        if (onChange) onChange(params[key]);
+      });
+      row.append(lbl, sw);
+      panel.appendChild(row);
+      const sync = () => {
+        input.checked = params[key];
+        if (onChange) onChange(params[key]);
+      };
+      syncs.push(sync);
+      return sync;
+    }
+    function addSlider(key, label, min, max, step, onChange) {
+      const wrap = document.createElement('div');
+      wrap.className = 'slider-wrap';
+      const head = document.createElement('div');
+      head.className = 'slider-head';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const val = document.createElement('span');
+      val.className = 'val';
+      const digits = step < 0.01 ? 3 : step < 0.1 ? 2 : 1;
+      const fmt = (v) => Number(v).toFixed(digits);
+      val.textContent = fmt(params[key]);
+      head.append(lbl, val);
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.value = params[key];
+      input.addEventListener('input', () => {
+        params[key] = parseFloat(input.value);
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+      wrap.append(head, input);
+      panel.appendChild(wrap);
+      syncs.push(() => {
+        input.value = params[key];
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+    }
+
+    addSection('Apple');
+    const variantsWrap = document.createElement('div');
+    variantsWrap.className = 'variants';
+    for (const v of VARIANTS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'variant-btn';
+      btn.textContent = v.name;
+      btn.addEventListener('click', () => selectVariant(v.id));
+      variantsWrap.appendChild(btn);
+      variantButtons.set(v.id, btn);
+    }
+    panel.appendChild(variantsWrap);
+    const credits = document.createElement('div');
+    credits.className = 'credits';
+    credits.textContent = 'CC0 models · Poly Haven, Grab3D, Mint, tevy';
+    panel.appendChild(credits);
+
+    addSection('Bloom');
+    addToggle('bloomEnabled', 'Enabled');
+    addSlider('bloomStrength', 'Strength', 0, 2.0, 0.01, (v) => { bloomPass.strength = v; });
+    addSlider('bloomRadius', 'Radius', 0, 1.5, 0.01, (v) => { bloomPass.radius = v; });
+    addSlider('bloomThreshold', 'Threshold', 0, 1, 0.01, (v) => { bloomPass.threshold = v; });
+
+    addSection('Surface');
+    addSlider('exposure', 'Exposure', 0.5, 2.0, 0.01, (v) => { renderer.toneMappingExposure = v; });
+    addSlider('roughness', 'Roughness', 0.2, 1.5, 0.01, updateMaterials);
+    addSlider('clearcoat', 'Clearcoat', 0.0, 1.0, 0.01, updateMaterials);
+    addSlider('sheen', 'Sheen', 0.0, 1.0, 0.01, updateMaterials);
+    addSlider('haloOpacity', 'Halo', 0.0, 1.5, 0.01, (v) => { halo.material.opacity = v; });
+
+    addSection('Environment');
+    addSlider('envIntensity', 'Env Intensity', 0.2, 2.5, 0.05, (v) => { scene.environmentIntensity = v; });
+
+    addSection('Motion');
+    syncAutoRotate = addToggle('autoRotate', 'Auto Rotate');
+    addSlider('rotateSpeed', 'Rotate Speed', 0, 4.0, 0.05);
+    addSlider('bobAmp', 'Float Height', 0, 0.35, 0.01);
+
+    const resetBtn = document.createElement('button');
+    resetBtn.id = 'reset-btn';
+    resetBtn.textContent = 'Reset';
+    resetBtn.addEventListener('click', () => {
+      Object.assign(params, defaults);
+      velocityY = 0;
+      velocityRight = 0;
+      for (const s of syncs) s();
+    });
+    panel.appendChild(resetBtn);
+
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    const dragAxis = new THREE.Vector3();
+    const dragQuat = new THREE.Quaternion();
+    const pointers = new Map();
+    let lastX = 0;
+    let lastY = 0;
+    let lastMoveTime = 0;
+    let dragging = false;
+    let velocityY = 0;
+    let velocityRight = 0;
+
+    function rotateDisc(dx, dy, angleY, angleRight) {
+      if (dx !== 0) {
+        dragQuat.setFromAxisAngle(yAxis, angleY);
+        appleGroup.quaternion.premultiply(dragQuat);
+      }
+      if (dy !== 0) {
+        dragAxis.setFromMatrixColumn(camera.matrix, 0);
+        dragQuat.setFromAxisAngle(dragAxis, angleRight);
+        appleGroup.quaternion.premultiply(dragQuat);
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        dragging = true;
+        renderer.domElement.classList.add('dragging');
+        hint.classList.add('hidden');
+        lastX = e.clientX;
+        lastY = e.clientY;
+        lastMoveTime = e.timeStamp;
+        velocityY = 0;
+        velocityRight = 0;
+      } else {
+        dragging = false;
+        renderer.domElement.classList.remove('dragging');
+      }
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!dragging || pointers.size !== 1) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      const h = renderer.domElement.clientHeight;
+      const k = Math.PI * 2 / h;
+      const angleY = dx * k;
+      const angleRight = dy * k;
+      rotateDisc(dx, dy, angleY, angleRight);
+      const moveDt = Math.max(8, e.timeStamp - lastMoveTime) / 1000;
+      velocityY += (angleY / moveDt - velocityY) * 0.5;
+      velocityRight += (angleRight / moveDt - velocityRight) * 0.5;
+      velocityY = THREE.MathUtils.clamp(velocityY, -12, 12);
+      velocityRight = THREE.MathUtils.clamp(velocityRight, -12, 12);
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastMoveTime = e.timeStamp;
+    });
+    function endPointer(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 1) {
+        const p = pointers.values().next().value;
+        lastX = p.x;
+        lastY = p.y;
+        lastMoveTime = e.timeStamp;
+        dragging = true;
+      } else if (pointers.size === 0) {
+        dragging = false;
+        renderer.domElement.classList.remove('dragging');
+      }
+    }
+    renderer.domElement.addEventListener('pointerup', endPointer);
+    renderer.domElement.addEventListener('pointercancel', endPointer);
+
+    let t = 0;
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      t += dt;
+
+      if (params.autoRotate) {
+        dragQuat.setFromAxisAngle(yAxis, (Math.PI * 2 / 60) * params.rotateSpeed * dt);
+        appleGroup.quaternion.premultiply(dragQuat);
+      }
+
+      if (!dragging && (velocityY !== 0 || velocityRight !== 0)) {
+        rotateDisc(velocityY, velocityRight, velocityY * dt, velocityRight * dt);
+      }
+
+      const bobY = Math.sin(t * 1.15) * params.bobAmp;
+      appleGroup.position.y = bobY;
+
+      halo.position.y = -0.05 + bobY;
+      const hp = 1.0 + Math.sin(t * 1.1) * 0.04;
+      halo.scale.set(5.6 * hp, 5.6 * hp, 1);
+
+      const sScale = 1.0 - bobY * 0.35;
+      shadowPlane.scale.set(sScale, sScale, 1);
+      shadowMat.opacity = THREE.MathUtils.clamp(0.75 - bobY * 0.9, 0.42, 0.9);
+
+      controls.update();
+      if (params.bloomEnabled) composer.render();
+      else renderer.render(scene, camera);
+    }
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+      bloomPass.resolution.set(innerWidth, innerHeight);
+      const pr = Math.min(devicePixelRatio, 2);
+      renderer.setPixelRatio(pr);
+      composer.setPixelRatio(pr);
+    });
+
+    selectVariant('orchard').then(() => {
+      const rest = VARIANTS.filter((v) => v.id !== 'orchard');
+      let i = 0;
+      const next = () => {
+        if (i >= rest.length) return;
+        const v = rest[i++];
+        fetchVariant(v.id).catch(() => {}).finally(() => setTimeout(next, 250));
+      };
+      setTimeout(next, 1200);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
