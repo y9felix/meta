@@ -515,17 +515,17 @@
 
     const tailData = createTaperedTube(
       [
-        new THREE.Vector3(0.02, -1.26, -0.78),
-        new THREE.Vector3(-0.08, -1.28, -1.16),
-        new THREE.Vector3(-0.56, -1.24, -1.32),
-        new THREE.Vector3(-1.18, -1.04, -1.18),
-        new THREE.Vector3(-1.64, -0.58, -0.88),
-        new THREE.Vector3(-1.76, -0.02, -0.58),
-        new THREE.Vector3(-1.54, 0.34, -0.44)
+        new THREE.Vector3(0.02, -1.24, -0.64),
+        new THREE.Vector3(-0.18, -1.26, -0.98),
+        new THREE.Vector3(-0.72, -1.22, -1.18),
+        new THREE.Vector3(-1.28, -0.96, -1.22),
+        new THREE.Vector3(-1.62, -0.50, -1.14),
+        new THREE.Vector3(-1.64, -0.04, -0.98),
+        new THREE.Vector3(-1.44, 0.16, -0.86)
       ],
       (t) => {
         const s = t * t * (3 - 2 * t);
-        return 0.075 + 0.145 * s;
+        return 0.085 + 0.130 * s;
       },
       80,
       24
