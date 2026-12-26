@@ -10,7 +10,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #06080d;
+      background: #060910;
       color: #fff;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       touch-action: none;
@@ -193,7 +193,7 @@
 </head>
 <body>
   <div id="hint">drag to rotate · scroll to zoom</div>
-  <button id="gear-btn" aria-label="Settings">
+  <button id="gear-btn" aria-label="Settings" aria-expanded="false" aria-controls="panel">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="3"></circle>
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -203,36 +203,303 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
+    const defaults = {
+      bloomEnabled: true,
+      bloomStrength: 0.16,
+      bloomRadius: 0.42,
+      bloomThreshold: 0.94,
+      exposure: 1.00,
+      roughness: 0.15,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      orbEmissive: 0.34,
+      metalRoughness: 0.34,
+      envIntensity: 1.15,
+      seamGap: 0.028,
+      haloOpacity: 0.52,
+      autoRotate: true,
+      rotateSpeed: 0.72,
+      bobAmp: 0.07
+    };
+    const params = { ...defaults };
+
+    function createBackdropTexture() {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size * 0.5, size * 0.46, size * 0.04, size * 0.5, size * 0.5, size * 0.68);
+      g.addColorStop(0.0, '#131b2b');
+      g.addColorStop(0.36, '#0b101b');
+      g.addColorStop(0.72, '#060910');
+      g.addColorStop(1.0, '#030408');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createHaloTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0.0, 'rgba(130, 185, 255, 0.34)');
+      g.addColorStop(0.30, 'rgba(105, 155, 225, 0.16)');
+      g.addColorStop(0.64, 'rgba(65, 95, 155, 0.04)');
+      g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createShadowTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size * 0.48);
+      g.addColorStop(0.0, 'rgba(0, 0, 0, 0.62)');
+      g.addColorStop(0.45, 'rgba(0, 0, 0, 0.30)');
+      g.addColorStop(0.78, 'rgba(0, 0, 0, 0.07)');
+      g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createBrushedTextures() {
+      const size = 256;
+      const rCanvas = document.createElement('canvas');
+      rCanvas.width = size;
+      rCanvas.height = size;
+      const rCtx = rCanvas.getContext('2d');
+
+      const bCanvas = document.createElement('canvas');
+      bCanvas.width = size;
+      bCanvas.height = size;
+      const bCtx = bCanvas.getContext('2d');
+
+      for (let y = 0; y < size; y++) {
+        const wave = 0.5 + 0.5 * Math.sin(y * 0.37) * 0.5 + 0.5 * Math.sin(y * 1.9 + 0.7) * 0.25;
+        const n = ((Math.sin(y * 12.9898) * 43758.5453) % 1 + 1) % 1;
+        const t = Math.min(1, Math.max(0, wave * 0.55 + n * 0.45));
+        const rVal = Math.round(194 + t * 61);
+        const bVal = Math.round(80 + t * 100);
+        rCtx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+        rCtx.fillRect(0, y, size, 1);
+        bCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+        bCtx.fillRect(0, y, size, 1);
+      }
+
+      const roughnessMap = new THREE.CanvasTexture(rCanvas);
+      roughnessMap.wrapS = THREE.RepeatWrapping;
+      roughnessMap.wrapT = THREE.RepeatWrapping;
+      roughnessMap.repeat.set(2, 2);
+
+      const bumpMap = new THREE.CanvasTexture(bCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2, 2);
+
+      return { roughnessMap, bumpMap };
+    }
+
+    function createMicroRoughnessTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      for (let i = 0; i < size * size; i++) {
+        const n = ((Math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1 + 1) % 1;
+        const v = Math.round(226 + n * 29);
+        const o = i * 4;
+        data[o] = v;
+        data[o + 1] = v;
+        data[o + 2] = v;
+        data[o + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createBladeAlbedoTexture(hex) {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const base = new THREE.Color(hex);
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      const innerNorm = 0.82 / 1.50;
+
+      for (let py = 0; py < size; py++) {
+        const y = (py / (size - 1)) * 2 - 1;
+        for (let px = 0; px < size; px++) {
+          const x = (px / (size - 1)) * 2 - 1;
+          const r = Math.hypot(x, y);
+          const t = Math.min(1, Math.max(0, (r - innerNorm) / (1 - innerNorm)));
+          let mult;
+          if (t < 0.55) {
+            const k = t / 0.55;
+            mult = 0.68 + (1.06 - 0.68) * (k * k * (3 - 2 * k));
+          } else {
+            const k = (t - 0.55) / 0.45;
+            mult = 1.06 + (0.76 - 1.06) * (k * k * (3 - 2 * k));
+          }
+          const o = (py * size + px) * 4;
+          data[o] = Math.min(255, Math.round(Math.pow(Math.min(1, base.r * mult), 1 / 2.2) * 255));
+          data[o + 1] = Math.min(255, Math.round(Math.pow(Math.min(1, base.g * mult), 1 / 2.2) * 255));
+          data[o + 2] = Math.min(255, Math.round(Math.pow(Math.min(1, base.b * mult), 1 / 2.2) * 255));
+          data[o + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createOrbTextures() {
+      const size = 512;
+      const mapCanvas = document.createElement('canvas');
+      mapCanvas.width = size;
+      mapCanvas.height = size;
+      const mCtx = mapCanvas.getContext('2d');
+
+      const baseGrad = mCtx.createRadialGradient(size * 0.5, size * 0.44, size * 0.04, size * 0.5, size * 0.5, size * 0.5);
+      baseGrad.addColorStop(0.0, '#1b8cff');
+      baseGrad.addColorStop(0.42, '#0b6ef3');
+      baseGrad.addColorStop(0.78, '#063ea8');
+      baseGrad.addColorStop(1.0, '#042162');
+      mCtx.fillStyle = baseGrad;
+      mCtx.fillRect(0, 0, size, size);
+
+      const causticGrad = mCtx.createRadialGradient(size * 0.52, size * 0.70, size * 0.02, size * 0.52, size * 0.68, size * 0.32);
+      causticGrad.addColorStop(0.0, 'rgba(120, 210, 255, 0.78)');
+      causticGrad.addColorStop(0.45, 'rgba(35, 148, 255, 0.36)');
+      causticGrad.addColorStop(1.0, 'rgba(11, 110, 243, 0)');
+      mCtx.fillStyle = causticGrad;
+      mCtx.fillRect(0, 0, size, size);
+
+      const specGrad = mCtx.createRadialGradient(size * 0.34, size * 0.28, size * 0.01, size * 0.34, size * 0.28, size * 0.24);
+      specGrad.addColorStop(0.0, 'rgba(225, 244, 255, 0.72)');
+      specGrad.addColorStop(0.5, 'rgba(120, 195, 255, 0.22)');
+      specGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+      mCtx.fillStyle = specGrad;
+      mCtx.fillRect(0, 0, size, size);
+
+      const emCanvas = document.createElement('canvas');
+      emCanvas.width = size;
+      emCanvas.height = size;
+      const eCtx = emCanvas.getContext('2d');
+      eCtx.fillStyle = '#020f30';
+      eCtx.fillRect(0, 0, size, size);
+
+      const emCore = eCtx.createRadialGradient(size * 0.5, size * 0.62, size * 0.02, size * 0.5, size * 0.58, size * 0.42);
+      emCore.addColorStop(0.0, 'rgba(95, 195, 255, 0.95)');
+      emCore.addColorStop(0.45, 'rgba(18, 122, 255, 0.55)');
+      emCore.addColorStop(0.85, 'rgba(4, 38, 120, 0.14)');
+      emCore.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      eCtx.fillStyle = emCore;
+      eCtx.fillRect(0, 0, size, size);
+
+      const emArc = eCtx.createRadialGradient(size * 0.36, size * 0.30, size * 0.01, size * 0.36, size * 0.30, size * 0.18);
+      emArc.addColorStop(0.0, 'rgba(170, 225, 255, 0.45)');
+      emArc.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      eCtx.fillStyle = emArc;
+      eCtx.fillRect(0, 0, size, size);
+
+      const map = new THREE.CanvasTexture(mapCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const emissiveMap = new THREE.CanvasTexture(emCanvas);
+      emissiveMap.colorSpace = THREE.SRGBColorSpace;
+      return { map, emissiveMap };
+    }
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x06080d);
+    scene.background = createBackdropTexture();
 
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
-    camera.position.set(0.55, 0.25, 6.2);
+    function placeHeroCamera() {
+      const aspect = innerWidth / innerHeight;
+      const dist = aspect < 1
+        ? THREE.MathUtils.clamp(6.0 / Math.max(aspect, 0.48), 6.2, 11.2)
+        : 6.0;
+      const az = THREE.MathUtils.degToRad(19);
+      const el = THREE.MathUtils.degToRad(9);
+      const ce = Math.cos(el);
+      camera.position.set(
+        dist * ce * Math.sin(az),
+        dist * Math.sin(el),
+        dist * ce * Math.cos(az)
+      );
+      camera.lookAt(0, 0, 0);
+    }
+    placeHeroCamera();
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = params.exposure;
     document.body.appendChild(renderer.domElement);
 
+    const envScene = new THREE.Scene();
+    const envDisposables = [];
+    const roomGeo = new THREE.BoxGeometry(24, 24, 24);
+    const roomMat = new THREE.MeshBasicMaterial({ color: 0x060910, side: THREE.BackSide });
+    envScene.add(new THREE.Mesh(roomGeo, roomMat));
+    envDisposables.push(roomGeo, roomMat);
+
+    const panelSpecs = [
+      { w: 11, h: 5.5, pos: [2.2, 8.5, 4.5], color: 0xfff3de, gain: 3.2 },
+      { w: 16, h: 2.2, pos: [0, 4.2, -9.5], color: 0xeef5ff, gain: 3.8 },
+      { w: 2.6, h: 10, pos: [-9.0, 1.4, 2.8], color: 0x9bc4ff, gain: 2.6 },
+      { w: 1.4, h: 7.5, pos: [9.2, 0.5, -1.5], color: 0xdbe8ff, gain: 1.9 },
+      { w: 14, h: 10, pos: [0, -7.8, 3.0], color: 0x2a3548, gain: 0.85 }
+    ];
+    for (const p of panelSpecs) {
+      const geo = new THREE.PlaneGeometry(p.w, p.h);
+      const col = new THREE.Color(p.color).multiplyScalar(p.gain);
+      const mat = new THREE.MeshBasicMaterial({ color: col });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      mesh.lookAt(0, 0, 0);
+      envScene.add(mesh);
+      envDisposables.push(geo, mat);
+    }
+
     const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.65;
+    scene.environment = pmrem.fromScene(envScene, 0.035).texture;
+    scene.environmentIntensity = params.envIntensity;
+    pmrem.dispose();
+    for (const d of envDisposables) d.dispose();
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(innerWidth, innerHeight),
-      0.24,
-      0.58,
-      0.86
+      params.bloomStrength,
+      params.bloomRadius,
+      params.bloomThreshold
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -243,238 +510,432 @@
     controls.enablePan = false;
     controls.minDistance = 3.0;
     controls.maxDistance = 12.0;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.75;
+    controls.autoRotate = params.autoRotate;
+    controls.autoRotateSpeed = params.rotateSpeed;
 
     const hint = document.getElementById('hint');
+    let syncAutoRotate = null;
     controls.addEventListener('start', () => {
       hint.classList.add('hidden');
+      params.autoRotate = false;
       controls.autoRotate = false;
+      if (syncAutoRotate) syncAutoRotate();
     });
 
-    function createHaloTexture() {
-      const size = 512;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-      g.addColorStop(0.0, 'rgba(130, 185, 255, 0.34)');
-      g.addColorStop(0.32, 'rgba(110, 160, 230, 0.16)');
-      g.addColorStop(0.66, 'rgba(70, 100, 160, 0.045)');
-      g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, size, size);
-      return new THREE.CanvasTexture(canvas);
+    const outerR = 1.50;
+    const innerR = 0.82;
+    const R_mid = 1.16;
+    const a = 0.34;
+    const b = 0.40;
+    const lipR = 0.014;
+    const lipSink = 0.65;
+    const aTop = Math.PI / 2;
+    const aLeft = aTop + (2 * Math.PI) / 3;
+
+    function zBlade(r) {
+      return b * Math.sqrt(Math.max(0, 1 - ((r - R_mid) / a) ** 2));
     }
 
-    function createBladeGeometry(outerR, innerR, depth) {
-      const tLen = Math.sqrt(outerR * outerR - innerR * innerR);
-      const aTop = Math.PI / 2;
-      const aLeft = aTop + (Math.PI * 2) / 3;
+    function thetaR(r, g) {
+      return Math.asin(THREE.MathUtils.clamp((innerR + g) / r, -1, 1));
+    }
 
-      const tLeftX = Math.cos(aLeft) * innerR;
-      const tLeftY = Math.sin(aLeft) * innerR;
-      const dLeftX = Math.sin(aLeft);
-      const dLeftY = -Math.cos(aLeft);
-      const pLeftX = tLeftX + dLeftX * tLen;
-      const pLeftY = tLeftY + dLeftY * tLen;
+    function thetaL(r, g) {
+      return aLeft - Math.acos(THREE.MathUtils.clamp((innerR - g) / r, -1, 1));
+    }
 
-      const pRightX = tLen;
-      const pRightY = innerR;
+    function createBladeGeometry(gap) {
+      const vSegs = 72;
+      const lipSegs = 7;
+      const uSegs = 64;
+      const totalU = 2 * lipSegs + uSegs;
+      const cols = vSegs + 1;
+      const vertCount = (totalU + 1) * cols;
 
-      const outerStartAngle = Math.atan2(pLeftY, pLeftX);
-      const outerEndAngle = Math.atan2(pRightY, pRightX);
+      const positions = new Float32Array(vertCount * 3);
+      const uvs = new Float32Array(vertCount * 2);
+      const indices = [];
 
-      const shape = new THREE.Shape();
-      shape.moveTo(tLeftX, tLeftY);
-      shape.lineTo(pLeftX, pLeftY);
-      shape.absarc(0, 0, outerR, outerStartAngle, outerEndAngle, true);
-      shape.lineTo(0, innerR);
-      shape.absarc(0, 0, innerR, aTop, aLeft, false);
+      let vi = 0;
+      let ui = 0;
+      for (let iu = 0; iu <= totalU; iu++) {
+        for (let iv = 0; iv <= vSegs; iv++) {
+          const v = (iv / vSegs) * Math.PI * 2;
+          const r = R_mid + a * Math.cos(v);
+          const zBase = b * Math.sin(v);
+          let th;
+          let zScale;
 
-      const geo = new THREE.ExtrudeGeometry(shape, {
-        depth,
-        bevelEnabled: true,
-        bevelThickness: 0.30,
-        bevelSize: 0.085,
-        bevelSegments: 20,
-        curveSegments: 72
-      });
-      geo.translate(0, 0, -depth / 2);
+          if (iu < lipSegs) {
+            const alpha = (1 - iu / lipSegs) * (Math.PI / 2);
+            const g = gap + lipR * (1 - Math.sin(alpha));
+            zScale = 1 - lipSink * (1 - Math.cos(alpha));
+            th = thetaR(r, g);
+          } else if (iu <= lipSegs + uSegs) {
+            const u = (iu - lipSegs) / uSegs;
+            const g = gap + lipR;
+            const tR = thetaR(r, g);
+            const tL = thetaL(r, g);
+            th = tR + (tL - tR) * u;
+            zScale = 1.0;
+          } else {
+            const alpha = ((iu - lipSegs - uSegs) / lipSegs) * (Math.PI / 2);
+            const g = gap + lipR * (1 - Math.sin(alpha));
+            zScale = 1 - lipSink * (1 - Math.cos(alpha));
+            th = thetaL(r, g);
+          }
+
+          const x = r * Math.cos(th);
+          const y = r * Math.sin(th);
+          const z = zBase * zScale;
+
+          positions[vi++] = x;
+          positions[vi++] = y;
+          positions[vi++] = z;
+
+          uvs[ui++] = (x / outerR) * 0.5 + 0.5;
+          uvs[ui++] = (y / outerR) * 0.5 + 0.5;
+        }
+      }
+
+      for (let iu = 0; iu < totalU; iu++) {
+        for (let iv = 0; iv < vSegs; iv++) {
+          const aIdx = iu * cols + iv;
+          const bIdx = (iu + 1) * cols + iv;
+          const cIdx = (iu + 1) * cols + (iv + 1);
+          const dIdx = iu * cols + (iv + 1);
+          indices.push(aIdx, bIdx, cIdx, aIdx, cIdx, dIdx);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const normals = geo.attributes.normal.array;
+      for (let iu = 0; iu <= totalU; iu++) {
+        const i0 = (iu * cols) * 3;
+        const i1 = (iu * cols + vSegs) * 3;
+        let nx = normals[i0] + normals[i1];
+        let ny = normals[i0 + 1] + normals[i1 + 1];
+        let nz = normals[i0 + 2] + normals[i1 + 2];
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len;
+        ny /= len;
+        nz /= len;
+        normals[i0] = normals[i1] = nx;
+        normals[i0 + 1] = normals[i1 + 1] = ny;
+        normals[i0 + 2] = normals[i1 + 2] = nz;
+      }
+      geo.attributes.normal.needsUpdate = true;
       return geo;
     }
 
-    const outerR = 1.50;
-    const innerR = 0.86;
-    const bladeDepth = 0.08;
-    const bladeGeo = createBladeGeometry(outerR, innerR, bladeDepth);
+    const { roughnessMap: brushedRoughMap, bumpMap: brushedBumpMap } = createBrushedTextures();
+    const microRoughMap = createMicroRoughnessTexture();
 
-    const redMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe33e2b,
+    const cavityMat = new THREE.MeshStandardMaterial({
+      color: 0x11141a,
+      roughness: 0.80,
+      metalness: 0.65,
+      envMapIntensity: 0.50
+    });
+    const gunmetalMat = new THREE.MeshStandardMaterial({
+      color: 0x2e343e,
+      metalness: 0.90,
+      roughness: params.metalRoughness,
+      roughnessMap: brushedRoughMap,
+      bumpMap: brushedBumpMap,
+      bumpScale: 0.008,
+      envMapIntensity: 1.15
+    });
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      color: 0xdce3ed,
+      roughness: 0.13,
+      metalness: 0.98,
+      envMapIntensity: 1.38
+    });
+    const collarMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf2f5f9,
       roughness: 0.18,
-      metalness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05
-    });
-    const yellowMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfac71e,
-      roughness: 0.18,
-      metalness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05
-    });
-    const greenMat = new THREE.MeshPhysicalMaterial({
-      color: 0x34a853,
-      roughness: 0.18,
-      metalness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05
-    });
-    const blueMat = new THREE.MeshPhysicalMaterial({
-      color: 0x2b82e6,
-      roughness: 0.08,
-      metalness: 0.10,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      emissive: new THREE.Color(0x165aa8),
-      emissiveIntensity: 0.22
-    });
-    const chassisMat = new THREE.MeshStandardMaterial({
-      color: 0x3c414a,
-      roughness: 0.36,
-      metalness: 0.88
-    });
-    const steelMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa3b2,
-      roughness: 0.24,
-      metalness: 0.92
-    });
-    const ringMat = new THREE.MeshPhysicalMaterial({
-      color: 0xeef2f7,
-      roughness: 0.2,
-      metalness: 0.35,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06
+      metalness: 0.04,
+      clearcoat: params.clearcoat,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 0.95
     });
 
+    function createBladeMaterial(hex) {
+      return new THREE.MeshPhysicalMaterial({
+        map: createBladeAlbedoTexture(hex),
+        roughness: params.roughness,
+        roughnessMap: microRoughMap,
+        metalness: params.metalness,
+        clearcoat: params.clearcoat,
+        clearcoatRoughness: 0.035,
+        envMapIntensity: 1.15
+      });
+    }
+
+    const redMat = createBladeMaterial(0xd91c1c);
+    const yellowMat = createBladeMaterial(0xf7b500);
+    const greenMat = createBladeMaterial(0x18a33a);
     const bladeMats = [redMat, yellowMat, greenMat];
+
+    const orbTex = createOrbTextures();
+    const blueMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0b6ef3,
+      map: orbTex.map,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: orbTex.emissiveMap,
+      emissiveIntensity: params.orbEmissive,
+      roughness: 0.06,
+      metalness: 0.06,
+      clearcoat: params.clearcoat,
+      clearcoatRoughness: 0.015,
+      envMapIntensity: 1.25
+    });
 
     const discGroup = new THREE.Group();
     scene.add(discGroup);
 
-    const chassisTorus = new THREE.Mesh(new THREE.TorusGeometry(1.20, 0.26, 28, 96), chassisMat);
-    chassisTorus.scale.set(1, 1, 0.85);
-    discGroup.add(chassisTorus);
+    const cavityTorus = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.28, 28, 96), cavityMat);
+    cavityTorus.scale.set(1, 1, 0.72);
+    discGroup.add(cavityTorus);
 
-    const outerSeamRing = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.028, 16, 96), chassisMat);
-    discGroup.add(outerSeamRing);
+    for (const zSide of [-1, 1]) {
+      const innerTrack = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.028, 20, 96), gunmetalMat);
+      innerTrack.position.z = zSide * 0.195;
+      discGroup.add(innerTrack);
+
+      const outerTrack = new THREE.Mesh(new THREE.TorusGeometry(1.33, 0.026, 20, 96), gunmetalMat);
+      outerTrack.position.z = zSide * 0.185;
+      discGroup.add(outerTrack);
+
+      const pinstripe = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.011, 14, 96), titaniumMat);
+      pinstripe.position.z = zSide * 0.250;
+      discGroup.add(pinstripe);
+    }
+
+    const ribCount = 36;
+    const ribGeo = new THREE.BoxGeometry(0.48, 0.014, 0.43);
+    const ribs = new THREE.InstancedMesh(ribGeo, gunmetalMat, ribCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < ribCount; i++) {
+      const ang = (i / ribCount) * Math.PI * 2;
+      dummy.position.set(Math.cos(ang) * 1.16, Math.sin(ang) * 1.16, 0);
+      dummy.rotation.set(0, 0, ang);
+      dummy.updateMatrix();
+      ribs.setMatrixAt(i, dummy.matrix);
+    }
+    ribs.instanceMatrix.needsUpdate = true;
+    discGroup.add(ribs);
+
+    function createCurvedStripGeometry(s0, s1, zFactor, width, steps = 40) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i <= steps; i++) {
+        const s = s0 + ((s1 - s0) * i) / steps;
+        const r = Math.hypot(innerR, s);
+        const z = zFactor * zBlade(r);
+        if (i === 0) shape.moveTo(s, z);
+        else shape.lineTo(s, z);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const s = s0 + ((s1 - s0) * i) / steps;
+        const r = Math.hypot(innerR, s);
+        const z = -zFactor * zBlade(r);
+        shape.lineTo(s, z);
+      }
+      shape.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: width,
+        bevelEnabled: false,
+        curveSegments: 1
+      });
+      geo.translate(0, 0, -width / 2);
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    }
+
+    const bridgeGeo = createCurvedStripGeometry(0.06, 1.18, 0.72, 0.044);
+    const spineGeo = createCurvedStripGeometry(0.12, 1.12, 0.79, 0.020);
+    const boltGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.014, 12);
+    boltGeo.rotateX(Math.PI / 2);
+    const socketGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.016, 6);
+    socketGeo.rotateX(Math.PI / 2);
+    const boltStations = [0.34, 0.72, 1.02];
 
     for (let i = 0; i < 3; i++) {
-      const ang = Math.PI / 2 - (i * Math.PI * 2) / 3;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.055, 0.34), chassisMat);
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.022, 0.44), steelMat);
-      const holder = new THREE.Group();
-      const tx = Math.cos(ang) * 0.77;
-      const ty = Math.sin(ang) * 0.77;
+      const ang = aTop - (i * Math.PI * 2) / 3;
+      const tx = innerR * Math.cos(ang);
+      const ty = innerR * Math.sin(ang);
       const dx = Math.sin(ang);
       const dy = -Math.cos(ang);
-      holder.position.set(tx + dx * 0.56, ty + dy * 0.56, 0);
+
+      const holder = new THREE.Group();
+      holder.position.set(tx, ty, 0);
       holder.rotation.z = Math.atan2(dy, dx);
-      holder.add(fin, rib);
-      for (const offset of [-0.30, 0.0, 0.30]) {
+
+      holder.add(new THREE.Mesh(bridgeGeo, gunmetalMat));
+      holder.add(new THREE.Mesh(spineGeo, titaniumMat));
+
+      for (const s of boltStations) {
+        const zb = 0.79 * zBlade(Math.hypot(innerR, s));
         for (const zSide of [-1, 1]) {
-          const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 8), steelMat);
-          bolt.rotation.x = Math.PI / 2;
-          bolt.position.set(offset, 0, zSide * 0.22);
+          const bolt = new THREE.Mesh(boltGeo, titaniumMat);
+          bolt.position.set(s, 0, zSide * (zb + 0.003));
           holder.add(bolt);
+          const socket = new THREE.Mesh(socketGeo, cavityMat);
+          socket.position.set(s, 0, zSide * (zb + 0.005));
+          holder.add(socket);
         }
       }
+
       discGroup.add(holder);
     }
 
-    const explodeOffset = 0.085;
-    const tLenCheck = Math.sqrt(outerR * outerR - innerR * innerR);
-    const bladeMidBase = Math.atan2(innerR, tLenCheck) + Math.PI / 3;
+    const throatGeo = new THREE.CylinderGeometry(0.825, 0.825, 0.10, 64, 1, true);
+    throatGeo.rotateX(Math.PI / 2);
+    discGroup.add(new THREE.Mesh(throatGeo, cavityMat));
+
+    const collarProfile = [
+      new THREE.Vector2(0.820, 0.0),
+      new THREE.Vector2(0.818, 0.160),
+      new THREE.Vector2(0.802, 0.255),
+      new THREE.Vector2(0.778, 0.302),
+      new THREE.Vector2(0.750, 0.315),
+      new THREE.Vector2(0.715, 0.304),
+      new THREE.Vector2(0.682, 0.268),
+      new THREE.Vector2(0.658, 0.214),
+      new THREE.Vector2(0.645, 0.150),
+      new THREE.Vector2(0.645, -0.150),
+      new THREE.Vector2(0.658, -0.214),
+      new THREE.Vector2(0.682, -0.268),
+      new THREE.Vector2(0.715, -0.304),
+      new THREE.Vector2(0.750, -0.315),
+      new THREE.Vector2(0.778, -0.302),
+      new THREE.Vector2(0.802, -0.255),
+      new THREE.Vector2(0.818, -0.160),
+      new THREE.Vector2(0.820, 0.0)
+    ];
+    const collarGeo = new THREE.LatheGeometry(collarProfile, 72);
+    collarGeo.rotateX(Math.PI / 2);
+    discGroup.add(new THREE.Mesh(collarGeo, collarMat));
+
+    for (const zSide of [-1, 1]) {
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.680, 0.028, 20, 72), titaniumMat);
+      bezel.position.z = zSide * 0.268;
+      discGroup.add(bezel);
+
+      const gasket = new THREE.Mesh(new THREE.TorusGeometry(0.648, 0.014, 14, 72), cavityMat);
+      gasket.position.z = zSide * 0.215;
+      discGroup.add(gasket);
+    }
+
+    const orbGeo = new THREE.SphereGeometry(0.660, 64, 48);
+    const orbPos = orbGeo.attributes.position;
+    const orbUv = orbGeo.attributes.uv;
+    for (let i = 0; i < orbPos.count; i++) {
+      const x = orbPos.getX(i);
+      const y = orbPos.getY(i);
+      orbUv.setXY(i, (x / 0.660) * 0.5 + 0.5, (y / 0.660) * 0.5 + 0.5);
+    }
+    orbUv.needsUpdate = true;
+    const orbMesh = new THREE.Mesh(orbGeo, blueMat);
+    orbMesh.scale.set(1, 1, 0.56);
+    discGroup.add(orbMesh);
+
+    let bladeGeo = createBladeGeometry(params.seamGap);
+    const bladeMeshes = [];
     const bladeDefs = [
       { mat: redMat, rot: 0 },
-      { mat: yellowMat, rot: -(Math.PI * 2) / 3 },
-      { mat: greenMat, rot: -(Math.PI * 4) / 3 }
+      { mat: yellowMat, rot: -(2 * Math.PI) / 3 },
+      { mat: greenMat, rot: -(4 * Math.PI) / 3 }
     ];
     for (const def of bladeDefs) {
       const m = new THREE.Mesh(bladeGeo, def.mat);
-      const midAngle = bladeMidBase + def.rot;
       m.rotation.z = def.rot;
-      m.position.set(Math.cos(midAngle) * explodeOffset, Math.sin(midAngle) * explodeOffset, 0);
       discGroup.add(m);
+      bladeMeshes.push(m);
     }
 
-    const collarGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.56, 64);
-    collarGeo.rotateX(Math.PI / 2);
-    discGroup.add(new THREE.Mesh(collarGeo, ringMat));
-
-    for (const zSide of [-1, 1]) {
-      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.675, 0.052, 20, 72), steelMat);
-      bezel.position.z = zSide * 0.295;
-      discGroup.add(bezel);
-
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.64, 48, 36), blueMat);
-      orb.position.z = zSide * 0.19;
-      orb.scale.set(1, 1, 0.44);
-      discGroup.add(orb);
+    function rebuildWheel(gap) {
+      const nextGeo = createBladeGeometry(gap);
+      for (const m of bladeMeshes) m.geometry = nextGeo;
+      bladeGeo.dispose();
+      bladeGeo = nextGeo;
     }
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.75);
-    keyLight.position.set(3.5, 4.5, 6);
+    const keyLight = new THREE.DirectionalLight(0xfff4e4, 2.1);
+    keyLight.position.set(4.0, 5.2, 5.8);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdce8ff, 0.65);
-    fillLight.position.set(-5, 1.5, 3);
+    const fillLight = new THREE.DirectionalLight(0xa8c8ff, 0.55);
+    fillLight.position.set(-5.5, 1.8, 3.2);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xffffff, 1.3);
-    rimLight.position.set(0, 3.5, -6);
+    const rimLight = new THREE.DirectionalLight(0xf2f7ff, 1.55);
+    rimLight.position.set(-0.6, 3.8, -6.2);
     scene.add(rimLight);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.3);
-    scene.add(ambient);
+    const kickerLight = new THREE.DirectionalLight(0x7cb0ff, 0.62);
+    kickerLight.position.set(4.2, -3.8, 2.4);
+    scene.add(kickerLight);
+
+    const hemiLight = new THREE.HemisphereLight(0x9bb8e8, 0x0c1018, 0.18);
+    scene.add(hemiLight);
+
+    const shadowGeo = new THREE.PlaneGeometry(3.8, 3.8);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: createShadowTexture(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.72
+    });
+    const shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -1.92;
+    shadowPlane.renderOrder = -1;
+    scene.add(shadowPlane);
 
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: createHaloTexture(),
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      opacity: 0.68
+      opacity: params.haloOpacity
     }));
-    halo.scale.set(7.6, 7.6, 1);
+    halo.scale.set(5.6, 5.6, 1);
+    halo.renderOrder = -1;
     scene.add(halo);
-
-    const defaults = {
-      bloomEnabled: true,
-      bloomStrength: 0.24,
-      bloomRadius: 0.58,
-      bloomThreshold: 0.86,
-      exposure: 1.04,
-      roughness: 0.22,
-      metalness: 0.12,
-      clearcoat: 1.0,
-      orbEmissive: 0.18,
-      haloOpacity: 0.68,
-      autoRotate: true,
-      rotateSpeed: 0.75,
-      bobAmp: 0.08
-    };
-    const params = { ...defaults };
 
     const gearBtn = document.getElementById('gear-btn');
     const panel = document.getElementById('panel');
+
+    function setPanelOpen(open) {
+      panel.classList.toggle('open', open);
+      gearBtn.classList.toggle('open', open);
+      gearBtn.setAttribute('aria-expanded', String(open));
+    }
+
     gearBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const open = panel.classList.toggle('open');
-      gearBtn.classList.toggle('open', open);
+      setPanelOpen(!panel.classList.contains('open'));
     });
     panel.addEventListener('pointerdown', (e) => e.stopPropagation());
     panel.addEventListener('wheel', (e) => e.stopPropagation());
+    document.addEventListener('pointerdown', (e) => {
+      if (panel.classList.contains('open') && !panel.contains(e.target) && !gearBtn.contains(e.target)) {
+        setPanelOpen(false);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && panel.classList.contains('open')) {
+        setPanelOpen(false);
+      }
+    });
 
     const syncs = [];
     function addSection(title) {
@@ -500,10 +961,12 @@
       });
       row.append(lbl, sw);
       panel.appendChild(row);
-      syncs.push(() => {
+      const sync = () => {
         input.checked = params[key];
         if (onChange) onChange(params[key]);
-      });
+      };
+      syncs.push(sync);
+      return sync;
     }
     function addSlider(key, label, min, max, step, onChange) {
       const wrap = document.createElement('div');
@@ -514,7 +977,8 @@
       lbl.textContent = label;
       const val = document.createElement('span');
       val.className = 'val';
-      const fmt = (v) => Number(v).toFixed(step < 0.1 ? 2 : 1);
+      const digits = step < 0.01 ? 3 : step < 0.1 ? 2 : 1;
+      const fmt = (v) => Number(v).toFixed(digits);
       val.textContent = fmt(params[key]);
       head.append(lbl, val);
       const input = document.createElement('input');
@@ -537,7 +1001,7 @@
       });
     }
 
-    addSection('UnrealBloomPass');
+    addSection('Bloom');
     addToggle('bloomEnabled', 'Enabled');
     addSlider('bloomStrength', 'Strength', 0, 2.0, 0.01, (v) => { bloomPass.strength = v; });
     addSlider('bloomRadius', 'Radius', 0, 1.5, 0.01, (v) => { bloomPass.radius = v; });
@@ -554,12 +1018,18 @@
     addSlider('clearcoat', 'Clearcoat', 0.0, 1.0, 0.01, (v) => {
       for (const m of bladeMats) m.clearcoat = v;
       blueMat.clearcoat = v;
+      collarMat.clearcoat = v;
     });
     addSlider('orbEmissive', 'Core Glow', 0.0, 1.2, 0.01, (v) => { blueMat.emissiveIntensity = v; });
     addSlider('haloOpacity', 'Halo', 0.0, 1.5, 0.01, (v) => { halo.material.opacity = v; });
 
+    addSection('Metal & Env');
+    addSlider('metalRoughness', 'Metal Rough', 0.08, 0.9, 0.01, (v) => { gunmetalMat.roughness = v; });
+    addSlider('envIntensity', 'Env Intensity', 0.2, 2.5, 0.05, (v) => { scene.environmentIntensity = v; });
+    addSlider('seamGap', 'Seam Gap', 0.010, 0.060, 0.002, (v) => { rebuildWheel(v); });
+
     addSection('Motion');
-    addToggle('autoRotate', 'Auto Rotate', (v) => { controls.autoRotate = v; });
+    syncAutoRotate = addToggle('autoRotate', 'Auto Rotate', (v) => { controls.autoRotate = v; });
     addSlider('rotateSpeed', 'Rotate Speed', 0, 4.0, 0.05, (v) => { controls.autoRotateSpeed = v; });
     addSlider('bobAmp', 'Float Height', 0, 0.35, 0.01);
 
@@ -572,7 +1042,6 @@
     });
     panel.appendChild(resetBtn);
 
-    const viewDir = new THREE.Vector3();
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
@@ -581,10 +1050,13 @@
       const bobY = Math.sin(t * 1.15) * params.bobAmp;
       discGroup.position.y = bobY;
 
-      camera.getWorldDirection(viewDir);
-      halo.position.set(0, bobY, 0).addScaledVector(viewDir, 1.8);
+      halo.position.set(0, bobY, 0);
       const hp = 1.0 + Math.sin(t * 1.1) * 0.04;
-      halo.scale.set(7.6 * hp, 7.6 * hp, 1);
+      halo.scale.set(5.6 * hp, 5.6 * hp, 1);
+
+      const sScale = 1.0 - bobY * 0.35;
+      shadowPlane.scale.set(sScale, sScale, 1);
+      shadowMat.opacity = THREE.MathUtils.clamp(0.72 - bobY * 0.9, 0.4, 0.9);
 
       controls.update();
       if (params.bloomEnabled) composer.render();
