@@ -296,56 +296,66 @@
       const geo = new THREE.ExtrudeGeometry(shape, {
         depth,
         bevelEnabled: true,
-        bevelThickness: 0.075,
-        bevelSize: 0.024,
-        bevelSegments: 5,
-        curveSegments: 64
+        bevelThickness: 0.30,
+        bevelSize: 0.085,
+        bevelSegments: 20,
+        curveSegments: 72
       });
       geo.translate(0, 0, -depth / 2);
       return geo;
     }
 
-    const outerR = 1.65;
-    const innerR = 0.77;
-    const bladeDepth = 0.34;
+    const outerR = 1.50;
+    const innerR = 0.86;
+    const bladeDepth = 0.08;
     const bladeGeo = createBladeGeometry(outerR, innerR, bladeDepth);
 
     const redMat = new THREE.MeshPhysicalMaterial({
       color: 0xe33e2b,
-      roughness: 0.22,
-      metalness: 0.12,
+      roughness: 0.18,
+      metalness: 0.14,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.06
+      clearcoatRoughness: 0.05
     });
     const yellowMat = new THREE.MeshPhysicalMaterial({
       color: 0xfac71e,
-      roughness: 0.22,
-      metalness: 0.12,
+      roughness: 0.18,
+      metalness: 0.14,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.06
+      clearcoatRoughness: 0.05
     });
     const greenMat = new THREE.MeshPhysicalMaterial({
       color: 0x34a853,
-      roughness: 0.22,
-      metalness: 0.12,
+      roughness: 0.18,
+      metalness: 0.14,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.06
+      clearcoatRoughness: 0.05
     });
     const blueMat = new THREE.MeshPhysicalMaterial({
       color: 0x2b82e6,
-      roughness: 0.12,
-      metalness: 0.08,
+      roughness: 0.08,
+      metalness: 0.10,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
+      clearcoatRoughness: 0.02,
       emissive: new THREE.Color(0x165aa8),
-      emissiveIntensity: 0.18
+      emissiveIntensity: 0.22
+    });
+    const chassisMat = new THREE.MeshStandardMaterial({
+      color: 0x3c414a,
+      roughness: 0.36,
+      metalness: 0.88
+    });
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa3b2,
+      roughness: 0.24,
+      metalness: 0.92
     });
     const ringMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf4f6fa,
-      roughness: 0.24,
-      metalness: 0.15,
+      color: 0xeef2f7,
+      roughness: 0.2,
+      metalness: 0.35,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.08
+      clearcoatRoughness: 0.06
     });
 
     const bladeMats = [redMat, yellowMat, greenMat];
@@ -353,26 +363,66 @@
     const discGroup = new THREE.Group();
     scene.add(discGroup);
 
-    const redBlade = new THREE.Mesh(bladeGeo, redMat);
-    discGroup.add(redBlade);
+    const chassisTorus = new THREE.Mesh(new THREE.TorusGeometry(1.20, 0.26, 28, 96), chassisMat);
+    chassisTorus.scale.set(1, 1, 0.85);
+    discGroup.add(chassisTorus);
 
-    const yellowBlade = new THREE.Mesh(bladeGeo, yellowMat);
-    yellowBlade.rotation.z = -(Math.PI * 2) / 3;
-    discGroup.add(yellowBlade);
+    const outerSeamRing = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.028, 16, 96), chassisMat);
+    discGroup.add(outerSeamRing);
 
-    const greenBlade = new THREE.Mesh(bladeGeo, greenMat);
-    greenBlade.rotation.z = -(Math.PI * 4) / 3;
-    discGroup.add(greenBlade);
+    for (let i = 0; i < 3; i++) {
+      const ang = Math.PI / 2 - (i * Math.PI * 2) / 3;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.055, 0.34), chassisMat);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.022, 0.44), steelMat);
+      const holder = new THREE.Group();
+      const tx = Math.cos(ang) * 0.77;
+      const ty = Math.sin(ang) * 0.77;
+      const dx = Math.sin(ang);
+      const dy = -Math.cos(ang);
+      holder.position.set(tx + dx * 0.56, ty + dy * 0.56, 0);
+      holder.rotation.z = Math.atan2(dy, dx);
+      holder.add(fin, rib);
+      for (const offset of [-0.30, 0.0, 0.30]) {
+        for (const zSide of [-1, 1]) {
+          const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 8), steelMat);
+          bolt.rotation.x = Math.PI / 2;
+          bolt.position.set(offset, 0, zSide * 0.22);
+          holder.add(bolt);
+        }
+      }
+      discGroup.add(holder);
+    }
 
-    const collarGeo = new THREE.CylinderGeometry(innerR - 0.015, innerR - 0.015, bladeDepth + 0.08, 64);
+    const explodeOffset = 0.085;
+    const tLenCheck = Math.sqrt(outerR * outerR - innerR * innerR);
+    const bladeMidBase = Math.atan2(innerR, tLenCheck) + Math.PI / 3;
+    const bladeDefs = [
+      { mat: redMat, rot: 0 },
+      { mat: yellowMat, rot: -(Math.PI * 2) / 3 },
+      { mat: greenMat, rot: -(Math.PI * 4) / 3 }
+    ];
+    for (const def of bladeDefs) {
+      const m = new THREE.Mesh(bladeGeo, def.mat);
+      const midAngle = bladeMidBase + def.rot;
+      m.rotation.z = def.rot;
+      m.position.set(Math.cos(midAngle) * explodeOffset, Math.sin(midAngle) * explodeOffset, 0);
+      discGroup.add(m);
+    }
+
+    const collarGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.56, 64);
     collarGeo.rotateX(Math.PI / 2);
-    const collar = new THREE.Mesh(collarGeo, ringMat);
-    discGroup.add(collar);
+    discGroup.add(new THREE.Mesh(collarGeo, ringMat));
 
-    const blueGeo = new THREE.CylinderGeometry(0.61, 0.61, bladeDepth + 0.18, 64);
-    blueGeo.rotateX(Math.PI / 2);
-    const blueDisc = new THREE.Mesh(blueGeo, blueMat);
-    discGroup.add(blueDisc);
+    for (const zSide of [-1, 1]) {
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.675, 0.052, 20, 72), steelMat);
+      bezel.position.z = zSide * 0.295;
+      discGroup.add(bezel);
+
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.64, 48, 36), blueMat);
+      orb.position.z = zSide * 0.19;
+      orb.scale.set(1, 1, 0.44);
+      discGroup.add(orb);
+    }
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.75);
     keyLight.position.set(3.5, 4.5, 6);
