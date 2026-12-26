@@ -1,0 +1,1262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>maxwell</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.44);
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+      white-space: nowrap;
+      text-align: center;
+    }
+    #hint.hidden { opacity: 0; }
+    .top-btn {
+      position: fixed;
+      top: 16px;
+      z-index: 20;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(12, 12, 12, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(255, 255, 255, 0.82);
+      cursor: pointer;
+      transition: transform 0.35s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .top-btn:hover { border-color: rgba(255, 255, 255, 0.45); background: rgba(28, 28, 28, 0.85); }
+    .top-btn svg { width: 18px; height: 18px; transition: transform 0.35s ease; }
+    #gear-btn { right: 16px; }
+    #gear-btn.open svg { transform: rotate(90deg); }
+    #sound-btn { right: 62px; }
+    #sound-btn.playing { border-color: rgba(255, 255, 255, 0.42); color: #fff; }
+    #sound-btn.muted { color: rgba(255, 255, 255, 0.42); }
+    #panel {
+      position: fixed;
+      top: 62px;
+      right: 16px;
+      z-index: 19;
+      width: 262px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(8, 8, 8, 0.84);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 11px;
+      touch-action: pan-y;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    #panel::-webkit-scrollbar { width: 4px; }
+    #panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 2px; }
+    .sec {
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.4);
+      margin: 11px 0 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .sec:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 5px 0;
+    }
+    .row label { color: rgba(255, 255, 255, 0.78); white-space: nowrap; }
+    .val {
+      min-width: 38px;
+      text-align: right;
+      color: rgba(255, 255, 255, 0.55);
+      font-variant-numeric: tabular-nums;
+    }
+    .slider-wrap { margin: 4px 0 7px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    .switch {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .switch span::before {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .switch input:checked + span { background: rgba(255, 255, 255, 0.85); }
+    .switch input:checked + span::before { transform: translateX(14px); background: #000; }
+    #reset-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 6px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.82);
+      font: inherit;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    #reset-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.36); }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <audio id="bgm" src="./maxwell.mp3" loop preload="auto"></audio>
+  <div id="hint">tap for music · drag to rotate · scroll to zoom</div>
+  <button id="sound-btn" class="top-btn muted" aria-label="Toggle music">
+    <svg id="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+    <svg id="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <line x1="23" y1="9" x2="17" y2="15"></line>
+      <line x1="17" y1="9" x2="23" y2="15"></line>
+    </svg>
+  </button>
+  <button id="gear-btn" class="top-btn" aria-label="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+  <div id="panel"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+    scene.fog = new THREE.FogExp2(0x000000, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
+    camera.position.set(2.85, 1.35, 5.15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    document.body.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(innerWidth, innerHeight),
+      0.24,
+      0.55,
+      0.86
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 2.8;
+    controls.maxDistance = 12;
+    controls.target.set(0, 0.18, 0.02);
+
+    const hint = document.getElementById('hint');
+    let hasInteracted = false;
+    const hideHintIfReady = () => {
+      if (hasInteracted && !bgm.paused) hint.classList.add('hidden');
+    };
+    controls.addEventListener('start', () => {
+      hasInteracted = true;
+      hideHintIfReady();
+    });
+
+    const bgm = document.getElementById('bgm');
+    const soundBtn = document.getElementById('sound-btn');
+    const iconOn = document.getElementById('icon-on');
+    const iconOff = document.getElementById('icon-off');
+    bgm.volume = 0.7;
+
+    let userPaused = false;
+    function syncSoundUI() {
+      const playing = !bgm.paused && !bgm.muted;
+      iconOn.style.display = playing ? 'block' : 'none';
+      iconOff.style.display = playing ? 'none' : 'block';
+      soundBtn.classList.toggle('playing', playing);
+      soundBtn.classList.toggle('muted', !playing);
+      hideHintIfReady();
+    }
+
+    async function tryPlayAudio(force = false) {
+      if (userPaused && !force) return;
+      try {
+        bgm.muted = false;
+        await bgm.play();
+        syncSoundUI();
+      } catch {
+        syncSoundUI();
+      }
+    }
+
+    soundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (bgm.paused || bgm.muted) {
+        userPaused = false;
+        tryPlayAudio(true);
+      } else {
+        userPaused = true;
+        bgm.pause();
+        syncSoundUI();
+      }
+      if (musicToggleSync) musicToggleSync();
+    });
+
+    const onFirstGesture = () => {
+      hasInteracted = true;
+      if (bgm.paused && !userPaused) tryPlayAudio();
+      else hideHintIfReady();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+    tryPlayAudio();
+
+    function createFurTexture(baseHex, grainDark, grainLight, repeatX = 2, repeatY = 2) {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, size, size);
+
+      for (let i = 0; i < 9000; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const len = 6 + Math.random() * 14;
+        ctx.strokeStyle = Math.random() < 0.55 ? grainDark : grainLight;
+        ctx.globalAlpha = 0.08 + Math.random() * 0.16;
+        ctx.lineWidth = 0.8 + Math.random() * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (Math.random() - 0.5) * 4, y + len);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createGlowTexture(stops) {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      for (const [offset, alpha] of stops) {
+        g.addColorStop(offset, `rgba(255,255,255,${alpha})`);
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createShadowTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0.0, 'rgba(0,0,0,0.82)');
+      g.addColorStop(0.55, 'rgba(0,0,0,0.52)');
+      g.addColorStop(0.85, 'rgba(0,0,0,0.16)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSparkleTexture() {
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const c = size / 2;
+      const glow = ctx.createRadialGradient(c, c, 0, c, c, c * 0.5);
+      glow.addColorStop(0, 'rgba(255,255,255,0.65)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      const outer = size * 0.44;
+      const inner = size * 0.085;
+      ctx.moveTo(c, c - outer);
+      ctx.quadraticCurveTo(c + inner * 0.6, c - inner * 0.6, c + outer, c);
+      ctx.quadraticCurveTo(c + inner * 0.6, c + inner * 0.6, c, c + outer);
+      ctx.quadraticCurveTo(c - inner * 0.6, c + inner * 0.6, c - outer, c);
+      ctx.quadraticCurveTo(c - inner * 0.6, c - inner * 0.6, c, c - outer);
+      ctx.closePath();
+      ctx.fill();
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createEyeTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const c = size / 2;
+
+      ctx.fillStyle = '#181a18';
+      ctx.fillRect(0, 0, size, size);
+
+      const iris = ctx.createRadialGradient(c, c, 34, c, c, 114);
+      iris.addColorStop(0.0, '#728265');
+      iris.addColorStop(0.45, '#9fb08d');
+      iris.addColorStop(0.78, '#7b8a6b');
+      iris.addColorStop(0.95, '#3b4335');
+      iris.addColorStop(1.0, '#101210');
+      ctx.fillStyle = iris;
+      ctx.beginPath();
+      ctx.arc(c, c, 114, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#060706';
+      ctx.beginPath();
+      ctx.ellipse(c, c + 2, 56, 62, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.beginPath();
+      ctx.arc(c - 28, c - 30, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(235,245,230,0.45)';
+      ctx.beginPath();
+      ctx.arc(c + 26, c + 28, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const blackFurTex = createFurTexture('#222228', '#111115', '#3c3c46', 2, 2);
+    const whiteFurTex = createFurTexture('#eae6de', '#d0cabf', '#f8f6f2', 2, 2);
+
+    const blackMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: blackFurTex,
+      roughness: 0.90,
+      metalness: 0.04,
+      flatShading: true
+    });
+
+    const whiteMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: whiteFurTex,
+      roughness: 0.86,
+      metalness: 0.02,
+      flatShading: true
+    });
+
+    const whiskerMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f2ec,
+      emissive: 0xdedad0,
+      emissiveIntensity: 0.25,
+      roughness: 0.55
+    });
+
+    const noseMat = new THREE.MeshStandardMaterial({
+      color: 0x262426,
+      roughness: 0.52,
+      metalness: 0.06,
+      flatShading: true
+    });
+
+    const innerEarMat = new THREE.MeshStandardMaterial({
+      color: 0x353136,
+      roughness: 0.9,
+      flatShading: true
+    });
+
+    const eyeMat = new THREE.MeshStandardMaterial({
+      map: createEyeTexture(),
+      roughness: 0.12,
+      metalness: 0.08,
+      emissive: 0x3b4d32,
+      emissiveIntensity: 0.55
+    });
+
+    const eyelidMat = new THREE.MeshStandardMaterial({
+      color: 0x16161a,
+      roughness: 0.92,
+      flatShading: true
+    });
+
+    const keyLight = new THREE.DirectionalLight(0xf6f6fa, 1.9);
+    keyLight.position.set(3.5, 5.2, 5.8);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xcdd4e6, 0.85);
+    fillLight.position.set(-5.0, 2.5, 2.2);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffffff, 2.6);
+    rimLight.position.set(-1.5, 3.8, -6.0);
+    scene.add(rimLight);
+
+    const bottomFill = new THREE.DirectionalLight(0xbcc2d0, 0.48);
+    bottomFill.position.set(0, -4.5, 3.2);
+    scene.add(bottomFill);
+
+    const ambient = new THREE.AmbientLight(0xdce0eb, 0.55);
+    scene.add(ambient);
+
+    function createLoftGeometry(stations, radialSegs = 12, flat = true) {
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      const rings = stations.length;
+      for (let i = 0; i < rings; i++) {
+        const s = stations[i];
+        const midY = (s.topY + s.botY) * 0.5;
+        const halfH = Math.max(0.001, (s.topY - s.botY) * 0.5);
+        const halfW = Math.max(0.001, s.halfW);
+        const flatPow = s.flatPow ?? 1.0;
+
+        for (let j = 0; j <= radialSegs; j++) {
+          const u = j / radialSegs;
+          const ang = u * Math.PI * 2;
+          const cx = Math.sin(ang);
+          const cy = Math.cos(ang);
+
+          let x = cx * halfW;
+          let y;
+          if (cy >= 0) {
+            const topPow = s.topPow ?? 0.92;
+            y = midY + Math.pow(cy, topPow) * halfH;
+            x *= 1.0 - Math.pow(cy, 1.8) * (s.topTaper ?? 0.14);
+          } else {
+            y = midY - Math.pow(-cy, flatPow) * halfH;
+            const belly = s.bellyOut ?? 0.06;
+            x *= 1.0 + Math.sin(-cy * Math.PI * 0.65) * belly;
+          }
+
+          positions.push(x, y, s.z);
+          uvs.push(u, i / (rings - 1));
+        }
+      }
+
+      const stride = radialSegs + 1;
+      for (let i = 0; i < rings - 1; i++) {
+        for (let j = 0; j < radialSegs; j++) {
+          const a = i * stride + j;
+          const b = (i + 1) * stride + j;
+          const c = (i + 1) * stride + j + 1;
+          const d = i * stride + j + 1;
+          indices.push(a, b, d, b, c, d);
+        }
+      }
+
+      const backCenterIdx = positions.length / 3;
+      const s0 = stations[0];
+      positions.push(0, (s0.topY + s0.botY) * 0.5, s0.z);
+      uvs.push(0.5, 0);
+      for (let j = 0; j < radialSegs; j++) {
+        indices.push(backCenterIdx, j, j + 1);
+      }
+
+      const frontCenterIdx = positions.length / 3;
+      const sN = stations[rings - 1];
+      positions.push(0, (sN.topY + sN.botY) * 0.5, sN.z);
+      uvs.push(0.5, 1);
+      const lastStart = (rings - 1) * stride;
+      for (let j = 0; j < radialSegs; j++) {
+        indices.push(frontCenterIdx, lastStart + j + 1, lastStart + j);
+      }
+
+      let geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      if (flat) geo = geo.toNonIndexed();
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const stageGroup = new THREE.Group();
+    scene.add(stageGroup);
+
+    const discGeo = new THREE.CylinderGeometry(1.42, 1.48, 0.30, 48);
+    const discMat = new THREE.MeshStandardMaterial({
+      color: 0x26282e,
+      roughness: 0.52,
+      metalness: 0.25
+    });
+    const discMesh = new THREE.Mesh(discGeo, discMat);
+    discMesh.position.y = -0.78;
+    stageGroup.add(discMesh);
+
+    const discRimGeo = new THREE.TorusGeometry(1.42, 0.014, 12, 64);
+    const discRimMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.22
+    });
+    const discRim = new THREE.Mesh(discRimGeo, discRimMat);
+    discRim.rotation.x = Math.PI / 2;
+    discRim.position.y = -0.63;
+    stageGroup.add(discRim);
+
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.5, 2.5),
+      new THREE.MeshBasicMaterial({
+        map: createShadowTexture(),
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.72
+      })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -0.625;
+    stageGroup.add(shadowPlane);
+
+    const maxwellAnchor = new THREE.Group();
+    scene.add(maxwellAnchor);
+
+    const maxwellSpin = new THREE.Group();
+    maxwellAnchor.add(maxwellSpin);
+
+    const maxwell = new THREE.Group();
+    maxwellSpin.add(maxwell);
+
+    const loafStations = [
+      { z: -1.24, botY: -0.22, topY: -0.10, halfW: 0.06, flatPow: 0.85 },
+      { z: -1.16, botY: -0.34, topY: 0.16, halfW: 0.38, flatPow: 0.80, topPow: 0.90 },
+      { z: -0.96, botY: -0.45, topY: 0.52, halfW: 0.64, flatPow: 0.65, topPow: 0.88, bellyOut: 0.08 },
+      { z: -0.68, botY: -0.50, topY: 0.72, halfW: 0.76, flatPow: 0.52, topPow: 0.86, bellyOut: 0.10 },
+      { z: -0.34, botY: -0.51, topY: 0.74, halfW: 0.79, flatPow: 0.48, topPow: 0.88, bellyOut: 0.10 },
+      { z: 0.00, botY: -0.51, topY: 0.67, halfW: 0.75, flatPow: 0.48, topPow: 0.90, bellyOut: 0.09 },
+      { z: 0.28, botY: -0.50, topY: 0.54, halfW: 0.66, flatPow: 0.52, topPow: 0.92, bellyOut: 0.08 },
+      { z: 0.48, botY: -0.49, topY: 0.43, halfW: 0.58, flatPow: 0.55, topPow: 0.96, bellyOut: 0.06 },
+      { z: 0.68, botY: -0.47, topY: 0.32, halfW: 0.50, flatPow: 0.58, topPow: 0.98, bellyOut: 0.04 },
+      { z: 0.86, botY: -0.44, topY: 0.06, halfW: 0.36, flatPow: 0.65, topPow: 1.0, bellyOut: 0.02 },
+      { z: 0.95, botY: -0.36, topY: -0.22, halfW: 0.05, flatPow: 0.85 }
+    ];
+    const bodyMesh = new THREE.Mesh(createLoftGeometry(loafStations, 12, true), blackMat);
+    maxwell.add(bodyMesh);
+
+    const headStations = [
+      { z: -0.38, botY: -0.18, topY: 0.20, halfW: 0.10, flatPow: 0.9 },
+      { z: -0.28, botY: -0.28, topY: 0.38, halfW: 0.39, flatPow: 0.72, topPow: 0.86 },
+      { z: -0.06, botY: -0.34, topY: 0.43, halfW: 0.48, flatPow: 0.66, topPow: 0.84, topTaper: 0.18, bellyOut: 0.10 },
+      { z: 0.14, botY: -0.31, topY: 0.39, halfW: 0.46, flatPow: 0.72, topPow: 0.88, topTaper: 0.20, bellyOut: 0.12 },
+      { z: 0.32, botY: -0.24, topY: 0.24, halfW: 0.33, flatPow: 0.80, topPow: 0.95, topTaper: 0.22, bellyOut: 0.08 },
+      { z: 0.44, botY: -0.15, topY: 0.08, halfW: 0.17, flatPow: 0.88, topPow: 1.0, topTaper: 0.16 },
+      { z: 0.50, botY: -0.07, topY: -0.01, halfW: 0.04, flatPow: 0.92 }
+    ];
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.34, 0.68);
+    headGroup.rotation.x = -0.08;
+    maxwell.add(headGroup);
+
+    const headMesh = new THREE.Mesh(createLoftGeometry(headStations, 12, true), blackMat);
+    headGroup.add(headMesh);
+
+    function makeEar(side) {
+      const g = new THREE.Group();
+      const outerGeo = new THREE.ConeGeometry(0.18, 0.44, 4);
+      outerGeo.scale(0.85, 1.0, 0.52);
+      const outer = new THREE.Mesh(outerGeo, blackMat);
+      g.add(outer);
+
+      const innerGeo = new THREE.ConeGeometry(0.10, 0.28, 3);
+      innerGeo.scale(0.9, 1.0, 0.22);
+      const inner = new THREE.Mesh(innerGeo, innerEarMat);
+      inner.position.set(0, -0.02, 0.065);
+      inner.rotation.y = Math.PI;
+      g.add(inner);
+
+      g.position.set(side * 0.29, 0.36, -0.05);
+      g.rotation.set(-0.32, side * 0.24, -side * 0.66);
+      return g;
+    }
+    headGroup.add(makeEar(-1));
+    headGroup.add(makeEar(1));
+
+    const eyeGeo = new THREE.SphereGeometry(0.095, 16, 12);
+    function makeEye(side) {
+      const eGroup = new THREE.Group();
+      eGroup.position.set(side * 0.172, 0.072, 0.392);
+      eGroup.rotation.set(-0.08, side * 0.28, -side * 0.06);
+
+      const eye = new THREE.Mesh(eyeGeo, eyeMat);
+      eye.scale.set(1.06, 0.90, 0.48);
+      eGroup.add(eye);
+
+      const lidGeo = new THREE.TorusGeometry(0.095, 0.015, 6, 14, Math.PI * 1.15);
+      const lid = new THREE.Mesh(lidGeo, eyelidMat);
+      lid.position.set(0, 0.008, 0.016);
+      lid.rotation.z = -Math.PI * 0.08;
+      lid.scale.set(1.06, 0.88, 0.58);
+      eGroup.add(lid);
+
+      return eGroup;
+    }
+    headGroup.add(makeEye(-1));
+    headGroup.add(makeEye(1));
+
+    const noseGeo = new THREE.ConeGeometry(0.064, 0.072, 4);
+    noseGeo.rotateX(Math.PI);
+    noseGeo.scale(1.15, 0.70, 0.58);
+    const nose = new THREE.Mesh(noseGeo, noseMat);
+    nose.position.set(0, -0.052, 0.478);
+    nose.rotation.x = 0.26;
+    headGroup.add(nose);
+
+    const chinGeo = new THREE.SphereGeometry(0.145, 10, 7);
+    chinGeo.scale(1.22, 0.52, 0.76);
+    const chin = new THREE.Mesh(chinGeo, whiteMat);
+    chin.position.set(0, -0.195, 0.312);
+    chin.rotation.x = 0.22;
+    headGroup.add(chin);
+
+    const muzzleL = new THREE.Mesh(new THREE.SphereGeometry(0.088, 8, 6), whiteMat);
+    muzzleL.scale.set(1.42, 0.38, 0.58);
+    muzzleL.position.set(-0.158, -0.145, 0.308);
+    muzzleL.rotation.set(0.14, -0.44, -0.26);
+    headGroup.add(muzzleL);
+
+    const muzzleR = new THREE.Mesh(new THREE.SphereGeometry(0.088, 8, 6), whiteMat);
+    muzzleR.scale.set(1.42, 0.38, 0.58);
+    muzzleR.position.set(0.158, -0.145, 0.308);
+    muzzleR.rotation.set(0.14, 0.44, 0.26);
+    headGroup.add(muzzleR);
+
+    const bibShape = new THREE.Shape();
+    bibShape.moveTo(-0.27, 0.30);
+    bibShape.quadraticCurveTo(0, 0.36, 0.27, 0.30);
+    bibShape.quadraticCurveTo(0.22, 0.02, 0.13, -0.16);
+    bibShape.quadraticCurveTo(0.05, -0.32, 0.0, -0.39);
+    bibShape.quadraticCurveTo(-0.06, -0.30, -0.14, -0.14);
+    bibShape.quadraticCurveTo(-0.24, 0.02, -0.27, 0.30);
+
+    const bibGeo = new THREE.ExtrudeGeometry(bibShape, {
+      depth: 0.18,
+      bevelEnabled: true,
+      bevelSize: 0.036,
+      bevelThickness: 0.042,
+      bevelSegments: 2,
+      curveSegments: 8
+    });
+    bibGeo.center();
+    const bib = new THREE.Mesh(bibGeo, whiteMat);
+    bib.geometry.computeVertexNormals();
+    bib.position.set(0, -0.055, 0.858);
+    bib.rotation.x = 0.36;
+    bib.scale.set(1.06, 0.96, 0.78);
+    maxwell.add(bib);
+
+    const tuckedPawL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), blackMat);
+    tuckedPawL.scale.set(1.15, 0.62, 1.38);
+    tuckedPawL.position.set(-0.20, -0.43, 0.72);
+    tuckedPawL.rotation.y = 0.32;
+    maxwell.add(tuckedPawL);
+
+    const tuckedPawR = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), blackMat);
+    tuckedPawR.scale.set(1.15, 0.62, 1.38);
+    tuckedPawR.position.set(0.20, -0.43, 0.72);
+    tuckedPawR.rotation.y = -0.32;
+    maxwell.add(tuckedPawR);
+
+    const whitePawTip = new THREE.Mesh(new THREE.SphereGeometry(0.082, 8, 7), whiteMat);
+    whitePawTip.scale.set(1.1, 0.85, 1.2);
+    whitePawTip.position.set(0.06, -0.38, 0.84);
+    maxwell.add(whitePawTip);
+
+    function addWhisker(points, rStart = 0.0085, rEnd = 0.0022) {
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+      const segs = 12;
+      const radSegs = 6;
+      const frames = curve.computeFrenetFrames(segs, false);
+      const pos = [];
+      const idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const p = curve.getPointAt(t);
+        const r = rStart + (rEnd - rStart) * t;
+        const N = frames.normals[i];
+        const B = frames.binormals[i];
+        for (let j = 0; j <= radSegs; j++) {
+          const a = (j / radSegs) * Math.PI * 2;
+          const c = Math.cos(a);
+          const s = Math.sin(a);
+          pos.push(
+            p.x + r * (c * N.x + s * B.x),
+            p.y + r * (c * N.y + s * B.y),
+            p.z + r * (c * N.z + s * B.z)
+          );
+        }
+      }
+      const stride = radSegs + 1;
+      for (let i = 0; i < segs; i++) {
+        for (let j = 0; j < radSegs; j++) {
+          const a = i * stride + j;
+          const b = (i + 1) * stride + j;
+          const c = (i + 1) * stride + j + 1;
+          const d = i * stride + j + 1;
+          idx.push(a, b, d, b, c, d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, whiskerMat);
+      headGroup.add(mesh);
+    }
+
+    for (const side of [-1, 1]) {
+      const specs = [
+        [0.015, -0.005, 0.38, -0.02, 0.62, -0.09],
+        [-0.012, -0.032, 0.44, -0.07, 0.72, -0.17],
+        [-0.036, -0.056, 0.41, -0.13, 0.68, -0.25],
+        [-0.058, -0.088, 0.36, -0.18, 0.60, -0.32],
+        [-0.082, -0.125, 0.31, -0.24, 0.50, -0.38],
+        [-0.108, -0.165, 0.24, -0.28, 0.38, -0.42]
+      ];
+      for (const [y0, dyMid, xEnd, dyEnd, zMidOff, zEndOff] of specs) {
+        addWhisker([
+          [side * 0.13, y0 - 0.105, 0.365],
+          [side * (0.31 + zMidOff * 0.16), y0 - 0.105 + dyMid, 0.31 + zMidOff * 0.08],
+          [side * (0.30 + xEnd), y0 - 0.105 + dyEnd, 0.31 + zEndOff * 0.45]
+        ]);
+      }
+    }
+
+    addWhisker([
+      [0.14, 0.18, 0.36],
+      [0.25, 0.29, 0.32],
+      [0.39, 0.24, 0.26]
+    ], 0.0068, 0.0018);
+
+    const innerHaloMat = new THREE.SpriteMaterial({
+      map: createGlowTexture([
+        [0.0, 0.44],
+        [0.20, 0.28],
+        [0.42, 0.14],
+        [0.68, 0.04],
+        [1.0, 0.0]
+      ]),
+      color: 0xd8e0f0,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.42
+    });
+    const innerHalo = new THREE.Sprite(innerHaloMat);
+    innerHalo.scale.set(5.0, 3.8, 1);
+    scene.add(innerHalo);
+
+    const outerHaloMat = new THREE.SpriteMaterial({
+      map: createGlowTexture([
+        [0.0, 0.18],
+        [0.28, 0.11],
+        [0.56, 0.04],
+        [0.82, 0.01],
+        [1.0, 0.0]
+      ]),
+      color: 0xc2cde0,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.20
+    });
+    const outerHalo = new THREE.Sprite(outerHaloMat);
+    outerHalo.scale.set(9.8, 7.6, 1);
+    scene.add(outerHalo);
+
+    const starCount = 2400;
+    const starPositions = new Float32Array(starCount * 3);
+    const starSizes = new Float32Array(starCount);
+    const starPhases = new Float32Array(starCount);
+    for (let i = 0; i < starCount; i++) {
+      const r = 18 + Math.random() * 68;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.cos(phi);
+      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      starSizes[i] = Math.random() < 0.08 ? 2.5 + Math.random() * 2.6 : 0.7 + Math.random() * 1.7;
+      starPhases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSizes, 1));
+    starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
+
+    const starMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: Math.min(devicePixelRatio, 2) }
+      },
+      vertexShader: `
+        attribute float aSize;
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vAlpha;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vAlpha = 0.45 + 0.55 * sin(uTime * 1.6 + aPhase * 3.0);
+          gl_PointSize = aSize * uPixelRatio * (110.0 / max(-mvPos.z, 1.0));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          float alpha = smoothstep(0.5, 0.06, d) * vAlpha;
+          gl_FragColor = vec4(vec3(1.0), alpha);
+        }
+      `
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    const sparkleTex = createSparkleTexture();
+    const sparkleData = [
+      { pos: [-1.75, 1.15, 0.35], size: 0.44, phase: 0.2, speed: 1.8 },
+      { pos: [1.35, 1.65, -0.35], size: 0.38, phase: 1.4, speed: 2.1 },
+      { pos: [1.52, -0.35, 0.58], size: 0.48, phase: 2.6, speed: 1.6 },
+      { pos: [-1.85, -0.65, 0.28], size: 0.34, phase: 3.8, speed: 2.3 },
+      { pos: [-1.55, 0.25, -1.25], size: 0.30, phase: 0.9, speed: 1.5 },
+      { pos: [1.95, 0.72, -0.95], size: 0.32, phase: 4.5, speed: 2.0 }
+    ];
+    const sparkles = sparkleData.map((d) => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: sparkleTex,
+        color: 0xffffff,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      }));
+      sprite.position.set(...d.pos);
+      sprite.scale.set(d.size, d.size, 1);
+      scene.add(sprite);
+      return { sprite, ...d, baseY: d.pos[1] };
+    });
+
+    const dustCount = 100;
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustPhase = new Float32Array(dustCount);
+    for (let i = 0; i < dustCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 1.7 + Math.random() * 2.6;
+      dustPos[i * 3] = Math.cos(angle) * radius;
+      dustPos[i * 3 + 1] = (Math.random() - 0.5) * 4.2;
+      dustPos[i * 3 + 2] = Math.sin(angle) * radius;
+      dustPhase[i] = Math.random() * Math.PI * 2;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhase, 1));
+    const dustMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: Math.min(devicePixelRatio, 2) }
+      },
+      vertexShader: `
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          p.y += sin(uTime * 0.7 + aPhase) * 0.22;
+          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+          vAlpha = 0.20 + 0.55 * (0.5 + 0.5 * sin(uTime * 2.2 + aPhase * 2.0));
+          gl_PointSize = (2.0 + 1.8 * sin(aPhase)) * uPixelRatio * (18.0 / max(-mvPos.z, 1.0));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          float alpha = smoothstep(0.5, 0.02, d) * vAlpha;
+          gl_FragColor = vec4(vec3(1.0), alpha);
+        }
+      `
+    });
+    const auraDust = new THREE.Points(dustGeo, dustMat);
+    scene.add(auraDust);
+
+    const defaults = {
+      spinning: true,
+      spinSpeed: 1.55,
+      jumpHeight: 0.72,
+      bpm: 134,
+      squash: 0.20,
+      waddle: 0.14,
+      musicPlaying: true,
+      volume: 0.70,
+      discVisible: true,
+      haloVisible: true,
+      innerOpacity: 0.42,
+      outerOpacity: 0.20,
+      bloomEnabled: true,
+      bloomStrength: 0.24,
+      exposure: 1.08,
+      rimLight: 2.6,
+      keyLight: 1.9,
+      starSpeed: 0.011,
+      dustVisible: true,
+      sparklesVisible: true
+    };
+    const params = { ...defaults };
+
+    const gearBtn = document.getElementById('gear-btn');
+    const panel = document.getElementById('panel');
+    gearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = panel.classList.toggle('open');
+      gearBtn.classList.toggle('open', open);
+    });
+    panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    panel.addEventListener('wheel', (e) => e.stopPropagation());
+
+    const controlsList = [];
+    let musicToggleSync = null;
+
+    function addSection(title) {
+      const el = document.createElement('div');
+      el.className = 'sec';
+      el.textContent = title;
+      panel.appendChild(el);
+    }
+    function addToggle(key, label, onChange) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const sw = document.createElement('label');
+      sw.className = 'switch';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = params[key];
+      const track = document.createElement('span');
+      sw.append(input, track);
+      input.addEventListener('change', () => {
+        params[key] = input.checked;
+        if (onChange) onChange(params[key]);
+      });
+      row.append(lbl, sw);
+      panel.appendChild(row);
+      const sync = () => {
+        input.checked = params[key];
+        if (onChange) onChange(params[key]);
+      };
+      controlsList.push(sync);
+      return input;
+    }
+    function addSlider(key, label, min, max, step, onChange) {
+      const wrap = document.createElement('div');
+      wrap.className = 'slider-wrap';
+      const head = document.createElement('div');
+      head.className = 'slider-head';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const val = document.createElement('span');
+      val.className = 'val';
+      const fmt = (v) => Number(v).toFixed(step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0);
+      val.textContent = fmt(params[key]);
+      head.append(lbl, val);
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.value = params[key];
+      input.addEventListener('input', () => {
+        params[key] = parseFloat(input.value);
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+      wrap.append(head, input);
+      panel.appendChild(wrap);
+      controlsList.push(() => {
+        input.value = params[key];
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+    }
+
+    addSection('Maxwell Motion');
+    addToggle('spinning', 'Spin');
+    addSlider('spinSpeed', 'Spin Speed', 0, 5.0, 0.05);
+    addSlider('jumpHeight', 'Jump Height', 0, 1.5, 0.02);
+    addSlider('bpm', 'Tempo (BPM)', 60, 200, 1);
+    addSlider('squash', 'Squash & Stretch', 0, 0.45, 0.01);
+    addSlider('waddle', 'Waddle Tilt', 0, 0.35, 0.01);
+
+    addSection('Music');
+    const musicInput = addToggle('musicPlaying', 'Enabled', (v) => {
+      if (v) {
+        userPaused = false;
+        tryPlayAudio(true);
+      } else {
+        userPaused = true;
+        bgm.pause();
+        syncSoundUI();
+      }
+    });
+    musicToggleSync = () => {
+      params.musicPlaying = !bgm.paused && !bgm.muted;
+      musicInput.checked = params.musicPlaying;
+    };
+    addSlider('volume', 'Volume', 0, 1.0, 0.02, (v) => { bgm.volume = v; });
+
+    addSection('Stage & Aura');
+    addToggle('discVisible', 'Levitation Disc', (v) => { stageGroup.visible = v; });
+    addToggle('haloVisible', 'Halo Aura', (v) => {
+      innerHalo.visible = v;
+      outerHalo.visible = v;
+    });
+    addSlider('innerOpacity', 'Inner Halo', 0, 1.2, 0.01);
+    addSlider('outerOpacity', 'Outer Halo', 0, 1.0, 0.01, (v) => { outerHalo.material.opacity = v; });
+    addSlider('starSpeed', 'Star Drift', 0, 0.06, 0.001);
+    addToggle('dustVisible', 'Aura Dust', (v) => { auraDust.visible = v; });
+    addToggle('sparklesVisible', 'Sparkle Stars', (v) => {
+      for (const s of sparkles) s.sprite.visible = v;
+    });
+
+    addSection('Bloom & Lighting');
+    addToggle('bloomEnabled', 'Bloom');
+    addSlider('bloomStrength', 'Strength', 0, 1.8, 0.01, (v) => { bloomPass.strength = v; });
+    addSlider('exposure', 'Exposure', 0.5, 2.0, 0.01, (v) => { renderer.toneMappingExposure = v; });
+    addSlider('keyLight', 'Key Light', 0, 3.5, 0.05, (v) => { keyLight.intensity = v; });
+    addSlider('rimLight', 'Rim Light', 0, 4.5, 0.05, (v) => { rimLight.intensity = v; });
+
+    const resetBtn = document.createElement('button');
+    resetBtn.id = 'reset-btn';
+    resetBtn.textContent = 'Reset';
+    resetBtn.addEventListener('click', () => {
+      Object.assign(params, defaults);
+      for (const sync of controlsList) sync();
+    });
+    panel.appendChild(resetBtn);
+
+    const viewDir = new THREE.Vector3();
+    const clock = new THREE.Clock();
+    let spinAngle = 0.25;
+    let fallbackPhase = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      const bps = params.bpm / 60;
+      let phase;
+      if (!bgm.paused && !bgm.muted && bgm.currentTime > 0) {
+        phase = bgm.currentTime * bps * Math.PI;
+        fallbackPhase = phase;
+      } else {
+        fallbackPhase += dt * bps * Math.PI;
+        phase = fallbackPhase;
+      }
+
+      const rawSin = Math.sin(phase);
+      const hop = Math.abs(rawSin);
+      const arc = Math.pow(hop, 0.72);
+      const jumpY = arc * params.jumpHeight;
+
+      let sy = 1.0;
+      if (params.jumpHeight > 0.01) {
+        const impact = Math.max(0, 1.0 - hop / 0.24);
+        const airStretch = Math.sin(hop * Math.PI) * 0.55;
+        sy = 1.0 - impact * params.squash + airStretch * params.squash * 0.65;
+      }
+      const sxz = 1.0 / Math.sqrt(Math.max(0.45, sy));
+
+      maxwellAnchor.position.y = jumpY + (sy - 1.0) * 0.51;
+      maxwell.scale.set(sxz, sy, sxz);
+
+      maxwellAnchor.rotation.z = rawSin * params.waddle;
+      maxwellAnchor.rotation.x = Math.cos(phase * 2.0) * params.waddle * 0.42;
+
+      if (params.spinning) {
+        spinAngle += dt * params.spinSpeed;
+      }
+      maxwellSpin.rotation.y = spinAngle;
+
+      const shadowScale = 1.0 + jumpY * 0.42;
+      shadowPlane.scale.set(shadowScale, shadowScale, 1);
+      shadowPlane.material.opacity = Math.max(0.18, 0.72 - jumpY * 0.42);
+
+      starMat.uniforms.uTime.value = t;
+      dustMat.uniforms.uTime.value = t;
+
+      camera.getWorldDirection(viewDir);
+      innerHalo.position.set(0, 0.14 + jumpY * 0.85, 0).addScaledVector(viewDir, 1.1);
+      outerHalo.position.set(0, 0.10 + jumpY * 0.65, 0).addScaledVector(viewDir, 1.8);
+      const pulse = 1.0 + arc * 0.08;
+      innerHalo.scale.set(5.0 * pulse, 3.8 * pulse, 1);
+      innerHalo.material.opacity = Math.max(0, params.innerOpacity + arc * 0.06);
+
+      for (const s of sparkles) {
+        const sc = s.size * (0.76 + 0.34 * Math.sin(t * s.speed + s.phase));
+        s.sprite.scale.set(sc, sc, 1);
+        s.sprite.position.y = s.baseY + Math.sin(t * 1.2 + s.phase) * 0.08;
+        s.sprite.material.opacity = 0.62 + 0.38 * Math.sin(t * s.speed + s.phase);
+      }
+
+      auraDust.rotation.y = t * 0.08;
+      stars.rotation.y = t * params.starSpeed;
+
+      controls.update();
+      if (params.bloomEnabled) {
+        bloomPass.strength = params.bloomStrength;
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+    }
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+      bloomPass.resolution.set(innerWidth, innerHeight);
+      const pr = Math.min(devicePixelRatio, 2);
+      renderer.setPixelRatio(pr);
+      composer.setPixelRatio(pr);
+      starMat.uniforms.uPixelRatio.value = pr;
+      dustMat.uniforms.uPixelRatio.value = pr;
+    });
+
+    animate();
+  </script>
+</body>
+</html>
