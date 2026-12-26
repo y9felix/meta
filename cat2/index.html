@@ -353,9 +353,9 @@
     });
 
     const eyeRimMat = new THREE.MeshBasicMaterial({
-      color: 0x1e1e1e,
+      color: 0x0c0c0c,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.42,
       side: THREE.BackSide
     });
 
@@ -476,25 +476,32 @@
     }
 
     const headGeo = new THREE.SphereGeometry(1.0, 52, 40);
-    addCatPart(headGeo, whiteMat, [0, 0.78, 0], [0.02, 0, 0.0], [1.14, 0.80, 0.82]);
+    addCatPart(headGeo, whiteMat, [0, 0.78, 0], [0.02, 0, 0.0], [1.14, 0.88, 0.88]);
 
     function createWideEarGeometry(side = -1) {
-      const s = -side;
+      const s = side > 0 ? 1 : -1;
       const shape = new THREE.Shape();
-      shape.moveTo(s * -0.76, -0.58);
-      shape.quadraticCurveTo(s * -0.84, 0.14, s * -0.46, 0.82);
-      shape.quadraticCurveTo(s * -0.24, 1.04, s * 0.06, 0.88);
-      shape.quadraticCurveTo(s * 0.62, 0.56, s * 0.82, -0.02);
-      shape.quadraticCurveTo(s * 0.64, -0.54, 0.0, -0.66);
-      shape.quadraticCurveTo(s * -0.46, -0.72, s * -0.76, -0.58);
+      if (s > 0) {
+        shape.moveTo(-0.74, -0.52);
+        shape.quadraticCurveTo(-0.46, 0.34, 0.44, 0.76);
+        shape.quadraticCurveTo(0.78, 0.90, 0.82, 0.56);
+        shape.quadraticCurveTo(0.78, -0.10, 0.44, -0.60);
+        shape.quadraticCurveTo(-0.18, -0.70, -0.74, -0.52);
+      } else {
+        shape.moveTo(0.74, -0.52);
+        shape.quadraticCurveTo(0.18, -0.70, -0.44, -0.60);
+        shape.quadraticCurveTo(-0.78, -0.10, -0.82, 0.56);
+        shape.quadraticCurveTo(-0.78, 0.90, -0.44, 0.76);
+        shape.quadraticCurveTo(0.46, 0.34, 0.74, -0.52);
+      }
 
       const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.34,
+        depth: 0.24,
         bevelEnabled: true,
-        bevelSegments: 14,
+        bevelSegments: 12,
         steps: 1,
-        bevelSize: 0.20,
-        bevelThickness: 0.22,
+        bevelSize: 0.12,
+        bevelThickness: 0.15,
         curveSegments: 32
       });
       geo.center();
@@ -503,11 +510,11 @@
 
     const leftEarGeo = createWideEarGeometry(-1);
     const rightEarGeo = createWideEarGeometry(1);
-    addCatPart(leftEarGeo, whiteMat, [-0.88, 1.08, -0.02], [-0.04, 0.08, 0.30], [0.96, 0.90, 0.84]);
-    addCatPart(rightEarGeo, whiteMat, [0.88, 1.12, -0.02], [-0.04, -0.08, -0.30], [1.0, 0.92, 0.84]);
+    addCatPart(leftEarGeo, whiteMat, [-0.66, 1.24, -0.04], [-0.06, 0.10, 0.06], [1.02, 1.0, 0.84]);
+    addCatPart(rightEarGeo, whiteMat, [0.66, 1.27, -0.04], [-0.06, -0.10, -0.06], [1.04, 1.02, 0.84]);
 
     const ahogeGroup = new THREE.Group();
-    ahogeGroup.position.set(0.02, 1.50, -0.02);
+    ahogeGroup.position.set(0.02, 1.54, -0.02);
     catGroup.add(ahogeGroup);
     const ahogeData = createTaperedTube(
       [
@@ -570,13 +577,13 @@
     catGroup.add(tailGroup);
     const tailData = createTaperedTube(
       [
-        new THREE.Vector3(-0.36, -0.58, -0.22),
-        new THREE.Vector3(-0.74, -0.56, -0.24),
-        new THREE.Vector3(-0.98, -0.28, -0.20),
-        new THREE.Vector3(-1.02, 0.08, -0.14),
-        new THREE.Vector3(-0.84, 0.30, -0.08)
+        new THREE.Vector3(-0.34, -0.62, -0.22),
+        new THREE.Vector3(-0.68, -0.58, -0.24),
+        new THREE.Vector3(-0.90, -0.28, -0.20),
+        new THREE.Vector3(-0.92, 0.06, -0.14),
+        new THREE.Vector3(-0.76, 0.26, -0.08)
       ],
-      (t) => 0.145 * (1 - 0.12 * t) + 0.025 * Math.sin(t * Math.PI),
+      (t) => 0.13 * (1 - 0.10 * t) + 0.02 * Math.sin(t * Math.PI),
       40,
       16
     );
@@ -584,10 +591,10 @@
     addCatPart(new THREE.SphereGeometry(tailData.tipR * 1.02, 14, 10), whiteMat, tailData.tip.toArray(), [0, 0, 0], [1, 1, 1], tailGroup);
 
     const whiskerConfigs = [
-      [[-0.86, 0.36, 0.44], [-1.24, 0.34, 0.38], [-1.54, 0.24, 0.28]],
-      [[-0.82, 0.24, 0.46], [-1.14, 0.14, 0.40], [-1.38, -0.02, 0.30]],
-      [[0.86, 0.36, 0.44], [1.24, 0.34, 0.38], [1.54, 0.24, 0.28]],
-      [[0.82, 0.24, 0.46], [1.14, 0.14, 0.40], [1.38, -0.02, 0.30]]
+      [[-0.80, 0.44, 0.40], [-1.22, 0.42, 0.34], [-1.54, 0.30, 0.24]],
+      [[-0.76, 0.33, 0.44], [-1.10, 0.22, 0.36], [-1.36, 0.05, 0.26]],
+      [[0.80, 0.44, 0.40], [1.22, 0.42, 0.34], [1.54, 0.30, 0.24]],
+      [[0.76, 0.33, 0.44], [1.10, 0.22, 0.36], [1.36, 0.05, 0.26]]
     ];
     for (const pts of whiskerConfigs) {
       const w = createTaperedTube(
@@ -602,27 +609,27 @@
 
     const eyeGeo = new THREE.SphereGeometry(0.32, 36, 28);
     const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
-    leftEye.position.set(-0.44, 0.72, 0.70);
-    leftEye.rotation.set(0.05, -0.26, 0.07);
-    leftEye.scale.set(0.84, 1.48, 0.34);
+    leftEye.position.set(-0.46, 0.72, 0.72);
+    leftEye.rotation.set(0.05, -0.34, 0.07);
+    leftEye.scale.set(0.84, 1.44, 0.38);
     catGroup.add(leftEye);
 
     const leftEyeRim = new THREE.Mesh(eyeGeo, eyeRimMat);
     leftEyeRim.position.copy(leftEye.position);
     leftEyeRim.rotation.copy(leftEye.rotation);
-    leftEyeRim.scale.set(0.95, 1.59, 0.38);
+    leftEyeRim.scale.set(0.90, 1.50, 0.40);
     catGroup.add(leftEyeRim);
 
     const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
-    rightEye.position.set(0.44, 0.75, 0.71);
-    rightEye.rotation.set(0.05, 0.24, -0.06);
-    rightEye.scale.set(0.88, 1.58, 0.34);
+    rightEye.position.set(0.45, 0.78, 0.72);
+    rightEye.rotation.set(0.05, 0.32, -0.06);
+    rightEye.scale.set(0.88, 1.58, 0.38);
     catGroup.add(rightEye);
 
     const rightEyeRim = new THREE.Mesh(eyeGeo, eyeRimMat);
     rightEyeRim.position.copy(rightEye.position);
     rightEyeRim.rotation.copy(rightEye.rotation);
-    rightEyeRim.scale.set(0.99, 1.69, 0.38);
+    rightEyeRim.scale.set(0.94, 1.64, 0.40);
     catGroup.add(rightEyeRim);
 
     function createBrokenHeartHalf(side) {
@@ -639,11 +646,12 @@
     }
 
     const heartGroup = new THREE.Group();
-    const heartX = 0.09;
+    const heartX = 0.14;
     const heartY = -0.34;
-    const heartZ = bodyFrontZ(heartX, heartY) - 0.01;
+    const heartZ = bodyFrontZ(heartX, heartY) - 0.012;
     heartGroup.position.set(heartX, heartY, heartZ);
-    heartGroup.rotation.set(-0.27, 0.11, 0);
+    heartGroup.rotation.set(-0.27, 0.18, 0);
+    heartGroup.scale.setScalar(0.84);
     catGroup.add(heartGroup);
 
     const heartExtOpts = {
@@ -680,9 +688,9 @@
     }
 
     const dripSpecs = [
-      { x: -0.03, yTop: -0.44, yBot: -0.60, rTop: 0.018, rBot: 0.012 },
-      { x: 0.10, yTop: -0.46, yBot: -1.16, rTop: 0.017, rBot: 0.009 },
-      { x: 0.21, yTop: -0.42, yBot: -0.58, rTop: 0.016, rBot: 0.011 }
+      { x: 0.04, yTop: -0.45, yBot: -0.60, rTop: 0.014, rBot: 0.009 },
+      { x: 0.145, yTop: -0.50, yBot: -1.16, rTop: 0.013, rBot: 0.007 },
+      { x: 0.24, yTop: -0.44, yBot: -0.58, rTop: 0.012, rBot: 0.008 }
     ];
     for (const d of dripSpecs) {
       const steps = 10;
