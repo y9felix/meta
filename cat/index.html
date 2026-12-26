@@ -222,16 +222,16 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.02;
     document.body.appendChild(renderer.domElement);
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(innerWidth, innerHeight),
-      0.45,
-      0.75,
-      0.45
+      0.35,
+      0.60,
+      0.83
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -243,7 +243,7 @@
     controls.minDistance = 4.2;
     controls.maxDistance = 16;
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.65;
+    controls.autoRotateSpeed = 0.45;
     controls.target.set(0, 0.15, 0);
 
     const hint = document.getElementById('hint');
@@ -340,7 +340,7 @@
       roughness: 0.72,
       metalness: 0.02,
       emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 0.34,
+      emissiveIntensity: 0.10,
       emissiveMap: chalkTex
     });
 
@@ -376,7 +376,7 @@
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      opacity: 0.9
+      opacity: 0.44
     });
 
     const outerHaloMat = new THREE.SpriteMaterial({
@@ -391,22 +391,22 @@
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      opacity: 0.85
+      opacity: 0.19
     });
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
     keyLight.position.set(3, 5, 6);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xd8d8d8, 0.72);
+    const fillLight = new THREE.DirectionalLight(0xd8d8d8, 0.50);
     fillLight.position.set(-5, 2, -4);
     scene.add(fillLight);
 
-    const backLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    const backLight = new THREE.DirectionalLight(0xffffff, 1.70);
     backLight.position.set(0, 4, -7);
     scene.add(backLight);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.30);
     scene.add(ambient);
 
     const catGroup = new THREE.Group();
@@ -589,12 +589,12 @@
     catGroup.add(nose);
 
     const innerHalo = new THREE.Sprite(innerHaloMat);
-    innerHalo.scale.set(6.8, 7.0, 1);
+    innerHalo.scale.set(5.1, 5.3, 1);
     innerHalo.position.set(0, 0.16, 0);
     scene.add(innerHalo);
 
     const outerHalo = new THREE.Sprite(outerHaloMat);
-    outerHalo.scale.set(12.2, 12.6, 1);
+    outerHalo.scale.set(11.5, 11.9, 1);
     outerHalo.position.set(0, 0.10, 0);
     scene.add(outerHalo);
 
@@ -727,25 +727,25 @@
     catGroup.add(auraDust);
 
     const defaults = {
-      bloomEnabled: false,
-      bloomStrength: 0.45,
-      bloomRadius: 0.75,
-      bloomThreshold: 0.45,
-      emissive: 0.34,
-      exposure: 1.08,
-      keyLight: 1.50,
-      fillLight: 0.72,
-      backLight: 1.25,
-      ambient: 0.60,
-      innerOpacity: 0.84,
-      innerScale: 6.8,
-      outerOpacity: 0.85,
-      outerScale: 12.2,
+      bloomEnabled: true,
+      bloomStrength: 0.35,
+      bloomRadius: 0.60,
+      bloomThreshold: 0.83,
+      emissive: 0.10,
+      exposure: 1.02,
+      keyLight: 1.65,
+      fillLight: 0.50,
+      backLight: 1.70,
+      ambient: 0.30,
+      innerOpacity: 0.44,
+      innerScale: 5.1,
+      outerOpacity: 0.19,
+      outerScale: 11.5,
       haloPulse: 0.055,
       autoRotate: true,
-      rotateSpeed: 0.65,
-      bobAmp: 0.11,
-      starSpeed: 0.008,
+      rotateSpeed: 0.45,
+      bobAmp: 0.09,
+      starSpeed: 0.011,
       dustVisible: true,
       sparklesVisible: true
     };
