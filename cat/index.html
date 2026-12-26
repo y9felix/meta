@@ -32,6 +32,158 @@
       white-space: nowrap;
     }
     #hint.hidden { opacity: 0; }
+    #gear-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(12, 12, 12, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(255, 255, 255, 0.8);
+      cursor: pointer;
+      transition: transform 0.35s ease, border-color 0.2s ease, background 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #gear-btn:hover { border-color: rgba(255, 255, 255, 0.45); background: rgba(28, 28, 28, 0.85); }
+    #gear-btn.open svg { transform: rotate(90deg); }
+    #gear-btn svg { width: 18px; height: 18px; transition: transform 0.35s ease; }
+    #panel {
+      position: fixed;
+      top: 62px;
+      right: 16px;
+      z-index: 19;
+      width: 262px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(8, 8, 8, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 11px;
+      touch-action: pan-y;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    #panel::-webkit-scrollbar { width: 4px; }
+    #panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 2px; }
+    .sec {
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.4);
+      margin: 11px 0 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .sec:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 5px 0;
+    }
+    .row label { color: rgba(255, 255, 255, 0.78); white-space: nowrap; }
+    .val {
+      min-width: 34px;
+      text-align: right;
+      color: rgba(255, 255, 255, 0.55);
+      font-variant-numeric: tabular-nums;
+    }
+    .slider-wrap { margin: 4px 0 7px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    .switch {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .switch span::before {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .switch input:checked + span { background: rgba(255, 255, 255, 0.85); }
+    .switch input:checked + span::before { transform: translateX(14px); background: #000; }
+    #reset-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 6px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.82);
+      font: inherit;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    #reset-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.36); }
   </style>
   <script type="importmap">
   {
@@ -44,9 +196,20 @@
 </head>
 <body>
   <div id="hint">drag to rotate · scroll to zoom</div>
+  <button id="gear-btn" aria-label="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+  <div id="panel"></div>
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
@@ -61,6 +224,17 @@
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     document.body.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(innerWidth, innerHeight),
+      0.45,
+      0.75,
+      0.45
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -552,13 +726,150 @@
     const auraDust = new THREE.Points(dustGeo, dustMat);
     catGroup.add(auraDust);
 
+    const defaults = {
+      bloomEnabled: false,
+      bloomStrength: 0.45,
+      bloomRadius: 0.75,
+      bloomThreshold: 0.45,
+      emissive: 0.34,
+      exposure: 1.08,
+      keyLight: 1.50,
+      fillLight: 0.72,
+      backLight: 1.25,
+      ambient: 0.60,
+      innerOpacity: 0.84,
+      innerScale: 6.8,
+      outerOpacity: 0.85,
+      outerScale: 12.2,
+      haloPulse: 0.055,
+      autoRotate: true,
+      rotateSpeed: 0.65,
+      bobAmp: 0.11,
+      starSpeed: 0.008,
+      dustVisible: true,
+      sparklesVisible: true
+    };
+    const params = { ...defaults };
+
+    const gearBtn = document.getElementById('gear-btn');
+    const panel = document.getElementById('panel');
+    gearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = panel.classList.toggle('open');
+      gearBtn.classList.toggle('open', open);
+    });
+    panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    panel.addEventListener('wheel', (e) => e.stopPropagation());
+
+    const controlsList = [];
+    function addSection(title) {
+      const el = document.createElement('div');
+      el.className = 'sec';
+      el.textContent = title;
+      panel.appendChild(el);
+    }
+    function addToggle(key, label, onChange) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const sw = document.createElement('label');
+      sw.className = 'switch';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = params[key];
+      const track = document.createElement('span');
+      sw.append(input, track);
+      input.addEventListener('change', () => {
+        params[key] = input.checked;
+        if (onChange) onChange(params[key]);
+      });
+      row.append(lbl, sw);
+      panel.appendChild(row);
+      controlsList.push(() => {
+        input.checked = params[key];
+        if (onChange) onChange(params[key]);
+      });
+    }
+    function addSlider(key, label, min, max, step, onChange) {
+      const wrap = document.createElement('div');
+      wrap.className = 'slider-wrap';
+      const head = document.createElement('div');
+      head.className = 'slider-head';
+      const lbl = document.createElement('label');
+      lbl.textContent = label;
+      const val = document.createElement('span');
+      val.className = 'val';
+      val.textContent = Number(params[key]).toFixed(step < 0.01 ? 3 : step < 0.1 ? 2 : 1);
+      head.append(lbl, val);
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.value = params[key];
+      const fmt = (v) => Number(v).toFixed(step < 0.01 ? 3 : step < 0.1 ? 2 : 1);
+      input.addEventListener('input', () => {
+        params[key] = parseFloat(input.value);
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+      wrap.append(head, input);
+      panel.appendChild(wrap);
+      controlsList.push(() => {
+        input.value = params[key];
+        val.textContent = fmt(params[key]);
+        if (onChange) onChange(params[key]);
+      });
+    }
+
+    addSection('UnrealBloomPass');
+    addToggle('bloomEnabled', 'Enabled');
+    addSlider('bloomStrength', 'Strength', 0, 2.5, 0.01, (v) => { bloomPass.strength = v; });
+    addSlider('bloomRadius', 'Radius', 0, 1.5, 0.01, (v) => { bloomPass.radius = v; });
+    addSlider('bloomThreshold', 'Threshold', 0, 1, 0.01, (v) => { bloomPass.threshold = v; });
+
+    addSection('Cat & Lighting');
+    addSlider('emissive', 'Emissive', 0, 1.2, 0.01, (v) => { whiteMat.emissiveIntensity = v; });
+    addSlider('exposure', 'Exposure', 0.4, 2.0, 0.01, (v) => { renderer.toneMappingExposure = v; });
+    addSlider('keyLight', 'Key Light', 0, 3.0, 0.05, (v) => { keyLight.intensity = v; });
+    addSlider('fillLight', 'Fill Light', 0, 2.0, 0.05, (v) => { fillLight.intensity = v; });
+    addSlider('backLight', 'Back Light', 0, 3.0, 0.05, (v) => { backLight.intensity = v; });
+    addSlider('ambient', 'Ambient', 0, 2.0, 0.05, (v) => { ambient.intensity = v; });
+
+    addSection('Halo Aura');
+    addSlider('innerOpacity', 'Inner Opacity', 0, 1.5, 0.01);
+    addSlider('innerScale', 'Inner Scale', 2, 12, 0.1);
+    addSlider('outerOpacity', 'Outer Opacity', 0, 1.5, 0.01, (v) => { outerHalo.material.opacity = v; });
+    addSlider('outerScale', 'Outer Scale', 4, 20, 0.1);
+    addSlider('haloPulse', 'Pulse', 0, 0.25, 0.005);
+
+    addSection('Scene & Motion');
+    addToggle('autoRotate', 'Auto Rotate', (v) => { controls.autoRotate = v; });
+    addSlider('rotateSpeed', 'Rotate Speed', 0, 4.0, 0.05, (v) => { controls.autoRotateSpeed = v; });
+    addSlider('bobAmp', 'Float Height', 0, 0.4, 0.01);
+    addSlider('starSpeed', 'Star Drift', 0, 0.06, 0.001);
+    addToggle('dustVisible', 'Aura Dust', (v) => { auraDust.visible = v; });
+    addToggle('sparklesVisible', 'Sparkle Stars', (v) => {
+      for (const s of sparkles) s.sprite.visible = v;
+    });
+
+    const resetBtn = document.createElement('button');
+    resetBtn.id = 'reset-btn';
+    resetBtn.textContent = 'Reset';
+    resetBtn.addEventListener('click', () => {
+      Object.assign(params, defaults);
+      for (const sync of controlsList) sync();
+    });
+    panel.appendChild(resetBtn);
+
     const viewDir = new THREE.Vector3();
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      const bobY = Math.sin(t * 1.1) * 0.11;
+      const bobY = Math.sin(t * 1.1) * params.bobAmp;
       catGroup.position.y = bobY;
       starMat.uniforms.uTime.value = t;
       dustMat.uniforms.uTime.value = t;
@@ -567,10 +878,11 @@
       innerHalo.position.set(0, 0.16 + bobY, 0).addScaledVector(viewDir, 1.0);
       outerHalo.position.set(0, 0.10 + bobY, 0).addScaledVector(viewDir, 1.8);
 
-      const pulse = 1.0 + Math.sin(t * 1.45) * 0.055;
-      innerHalo.scale.set(6.8 * pulse, 7.0 * pulse, 1);
-      innerHalo.material.opacity = 0.84 + Math.sin(t * 1.45) * 0.10;
-      outerHalo.scale.set(12.2 * (1.0 + Math.sin(t * 0.9) * 0.04), 12.6 * (1.0 + Math.sin(t * 0.9) * 0.04), 1);
+      const pulse = 1.0 + Math.sin(t * 1.45) * params.haloPulse;
+      innerHalo.scale.set(params.innerScale * pulse, (params.innerScale + 0.2) * pulse, 1);
+      innerHalo.material.opacity = Math.max(0, params.innerOpacity + Math.sin(t * 1.45) * 0.10);
+      const op = 1.0 + Math.sin(t * 0.9) * (params.haloPulse * 0.72);
+      outerHalo.scale.set(params.outerScale * op, (params.outerScale + 0.4) * op, 1);
 
       for (const s of sparkles) {
         const sc = s.size * (0.76 + 0.34 * Math.sin(t * s.speed + s.phase));
@@ -580,18 +892,28 @@
       }
 
       auraDust.rotation.y = t * 0.08;
-      stars.rotation.y = t * 0.008;
+      stars.rotation.y = t * params.starSpeed;
 
       controls.update();
-      renderer.render(scene, camera);
+      if (params.bloomEnabled) {
+        bloomPass.strength = params.bloomStrength;
+        bloomPass.radius = params.bloomRadius;
+        bloomPass.threshold = params.bloomThreshold;
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     }
 
     addEventListener('resize', () => {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+      bloomPass.resolution.set(innerWidth, innerHeight);
       const pr = Math.min(devicePixelRatio, 2);
       renderer.setPixelRatio(pr);
+      composer.setPixelRatio(pr);
       starMat.uniforms.uPixelRatio.value = pr;
       dustMat.uniforms.uPixelRatio.value = pr;
     });
