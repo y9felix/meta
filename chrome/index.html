@@ -508,17 +508,15 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
+    controls.enableRotate = false;
     controls.minDistance = 3.0;
     controls.maxDistance = 12.0;
-    controls.autoRotate = params.autoRotate;
-    controls.autoRotateSpeed = params.rotateSpeed;
 
     const hint = document.getElementById('hint');
     let syncAutoRotate = null;
     controls.addEventListener('start', () => {
       hint.classList.add('hidden');
       params.autoRotate = false;
-      controls.autoRotate = false;
       if (syncAutoRotate) syncAutoRotate();
     });
 
@@ -1029,8 +1027,8 @@
     addSlider('seamGap', 'Seam Gap', 0.010, 0.060, 0.002, (v) => { rebuildWheel(v); });
 
     addSection('Motion');
-    syncAutoRotate = addToggle('autoRotate', 'Auto Rotate', (v) => { controls.autoRotate = v; });
-    addSlider('rotateSpeed', 'Rotate Speed', 0, 4.0, 0.05, (v) => { controls.autoRotateSpeed = v; });
+    syncAutoRotate = addToggle('autoRotate', 'Auto Rotate');
+    addSlider('rotateSpeed', 'Rotate Speed', 0, 4.0, 0.05);
     addSlider('bobAmp', 'Float Height', 0, 0.35, 0.01);
 
     const resetBtn = document.createElement('button');
@@ -1042,10 +1040,71 @@
     });
     panel.appendChild(resetBtn);
 
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    const dragAxis = new THREE.Vector3();
+    const dragQuat = new THREE.Quaternion();
+    const pointers = new Map();
+    let lastX = 0;
+    let lastY = 0;
+    let dragging = false;
+
+    function rotateDisc(dx, dy) {
+      const h = renderer.domElement.clientHeight;
+      if (dx !== 0) {
+        dragQuat.setFromAxisAngle(yAxis, dx * (Math.PI * 2) / h);
+        discGroup.quaternion.premultiply(dragQuat);
+      }
+      if (dy !== 0) {
+        dragAxis.setFromMatrixColumn(camera.matrix, 0);
+        dragQuat.setFromAxisAngle(dragAxis, dy * (Math.PI * 2) / h);
+        discGroup.quaternion.premultiply(dragQuat);
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      } else {
+        dragging = false;
+      }
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!dragging || pointers.size !== 1) return;
+      rotateDisc(e.clientX - lastX, e.clientY - lastY);
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    function endPointer(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 1) {
+        const p = pointers.values().next().value;
+        lastX = p.x;
+        lastY = p.y;
+        dragging = true;
+      } else if (pointers.size === 0) {
+        dragging = false;
+      }
+    }
+    renderer.domElement.addEventListener('pointerup', endPointer);
+    renderer.domElement.addEventListener('pointercancel', endPointer);
+
+    let t = 0;
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const dt = Math.min(clock.getDelta(), 0.1);
+      t += dt;
+
+      if (params.autoRotate) {
+        dragQuat.setFromAxisAngle(yAxis, (Math.PI * 2 / 60) * params.rotateSpeed * dt);
+        discGroup.quaternion.premultiply(dragQuat);
+      }
 
       const bobY = Math.sin(t * 1.15) * params.bobAmp;
       discGroup.position.y = bobY;
