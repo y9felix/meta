@@ -1036,6 +1036,8 @@
     resetBtn.textContent = 'Reset';
     resetBtn.addEventListener('click', () => {
       Object.assign(params, defaults);
+      velocityY = 0;
+      velocityRight = 0;
       for (const s of syncs) s();
     });
     panel.appendChild(resetBtn);
@@ -1046,17 +1048,19 @@
     const pointers = new Map();
     let lastX = 0;
     let lastY = 0;
+    let lastMoveTime = 0;
     let dragging = false;
+    let velocityY = 0;
+    let velocityRight = 0;
 
-    function rotateDisc(dx, dy) {
-      const h = renderer.domElement.clientHeight;
+    function rotateDisc(dx, dy, angleY, angleRight) {
       if (dx !== 0) {
-        dragQuat.setFromAxisAngle(yAxis, dx * (Math.PI * 2) / h);
+        dragQuat.setFromAxisAngle(yAxis, angleY);
         discGroup.quaternion.premultiply(dragQuat);
       }
       if (dy !== 0) {
         dragAxis.setFromMatrixColumn(camera.matrix, 0);
-        dragQuat.setFromAxisAngle(dragAxis, dy * (Math.PI * 2) / h);
+        dragQuat.setFromAxisAngle(dragAxis, angleRight);
         discGroup.quaternion.premultiply(dragQuat);
       }
     }
@@ -1068,6 +1072,9 @@
         dragging = true;
         lastX = e.clientX;
         lastY = e.clientY;
+        lastMoveTime = e.timeStamp;
+        velocityY = 0;
+        velocityRight = 0;
       } else {
         dragging = false;
       }
@@ -1076,9 +1083,21 @@
       if (!pointers.has(e.pointerId)) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (!dragging || pointers.size !== 1) return;
-      rotateDisc(e.clientX - lastX, e.clientY - lastY);
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      const h = renderer.domElement.clientHeight;
+      const k = Math.PI * 2 / h;
+      const angleY = dx * k;
+      const angleRight = dy * k;
+      rotateDisc(dx, dy, angleY, angleRight);
+      const moveDt = Math.max(8, e.timeStamp - lastMoveTime) / 1000;
+      velocityY += (angleY / moveDt - velocityY) * 0.5;
+      velocityRight += (angleRight / moveDt - velocityRight) * 0.5;
+      velocityY = THREE.MathUtils.clamp(velocityY, -12, 12);
+      velocityRight = THREE.MathUtils.clamp(velocityRight, -12, 12);
       lastX = e.clientX;
       lastY = e.clientY;
+      lastMoveTime = e.timeStamp;
     });
     function endPointer(e) {
       pointers.delete(e.pointerId);
@@ -1086,6 +1105,7 @@
         const p = pointers.values().next().value;
         lastX = p.x;
         lastY = p.y;
+        lastMoveTime = e.timeStamp;
         dragging = true;
       } else if (pointers.size === 0) {
         dragging = false;
@@ -1104,6 +1124,10 @@
       if (params.autoRotate) {
         dragQuat.setFromAxisAngle(yAxis, (Math.PI * 2 / 60) * params.rotateSpeed * dt);
         discGroup.quaternion.premultiply(dragQuat);
+      }
+
+      if (!dragging && (velocityY !== 0 || velocityRight !== 0)) {
+        rotateDisc(velocityY, velocityRight, velocityY * dt, velocityRight * dt);
       }
 
       const bobY = Math.sin(t * 1.15) * params.bobAmp;
