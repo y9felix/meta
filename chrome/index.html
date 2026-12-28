@@ -456,7 +456,7 @@
     placeHeroCamera();
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = params.exposure;
@@ -496,7 +496,7 @@
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(innerWidth, innerHeight),
+      new THREE.Vector2(Math.max(1, Math.floor(innerWidth / 2)), Math.max(1, Math.floor(innerHeight / 2))),
       params.bloomStrength,
       params.bloomRadius,
       params.bloomThreshold
@@ -1147,14 +1147,14 @@
     }
 
     addEventListener('resize', () => {
+      const pr = Math.min(devicePixelRatio, 1.5);
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
-      composer.setSize(innerWidth, innerHeight);
-      bloomPass.resolution.set(innerWidth, innerHeight);
-      const pr = Math.min(devicePixelRatio, 2);
       renderer.setPixelRatio(pr);
+      renderer.setSize(innerWidth, innerHeight);
       composer.setPixelRatio(pr);
+      composer.setSize(innerWidth, innerHeight);
+      bloomPass.setSize(Math.max(1, Math.floor(innerWidth / 2)), Math.max(1, Math.floor(innerHeight / 2)));
     });
 
     animate();
