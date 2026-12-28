@@ -1091,6 +1091,8 @@
       const moveDt = Math.max(8, e.timeStamp - lastMoveTime) / 1000;
       velocityY += (angleY / moveDt - velocityY) * 0.5;
       velocityRight += (angleRight / moveDt - velocityRight) * 0.5;
+      velocityY = THREE.MathUtils.clamp(velocityY, -12, 12);
+      velocityRight = THREE.MathUtils.clamp(velocityRight, -12, 12);
       lastX = e.clientX;
       lastY = e.clientY;
       lastMoveTime = e.timeStamp;
