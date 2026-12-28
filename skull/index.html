@@ -309,15 +309,15 @@
 
     function noseSDF(px, py, pz) {
       const ax = Math.abs(px);
-      const y = py + 0.12;
+      const y = py + 0.14;
       const z = pz - 0.90;
-      const lobe = sdEllipsoid(ax - 0.075, y + 0.055, z, 0.088, 0.095, 0.52);
-      const apex = sdCapsule(ax, y, z, 0.0, 0.125, 0.0, 0.068, -0.03, 0.0, 0.065);
-      const base = smin(lobe, apex, 0.052);
-      const depthMask = sdEllipsoid(ax, y, z + 0.16, 0.24, 0.28, 0.58);
+      const lobe = sdEllipsoid(ax - 0.068, y + 0.055, z, 0.095, 0.115, 0.56);
+      const apex = sdCapsule(ax, y, z, 0.0, 0.155, 0.0, 0.062, -0.025, 0.0, 0.072);
+      const base = smin(lobe, apex, 0.055);
+      const depthMask = sdEllipsoid(ax, y, z + 0.14, 0.25, 0.34, 0.62);
       const shaped = Math.max(base, depthMask);
-      const notch = sdCapsule(px, y, z, 0.0, -0.17, -0.50, 0.0, -0.115, 0.50, 0.048);
-      return smax(shaped, -notch, 0.028);
+      const notch = sdCapsule(px, y, z, 0.0, -0.20, -0.50, 0.0, -0.105, 0.50, 0.036);
+      return smax(shaped, -notch, 0.024);
     }
 
     function outerSkullSDF(px, py, pz) {
@@ -332,15 +332,15 @@
       d = smax(d, backCut, 0.16);
 
       const ax = Math.abs(px);
-      const toothInner = sdEllipsoid(ax - 0.21, py + 0.62, pz - 0.42, 0.22, 0.24, 0.26);
-      const toothOuter = sdEllipsoid(ax - 0.61, py + 0.50, pz - 0.18, 0.23, 0.23, 0.27);
-      d = smin(d, toothInner, 0.10);
-      d = smin(d, toothOuter, 0.11);
+      const toothInner = sdEllipsoid(ax - 0.205, py + 0.60, pz - 0.40, 0.22, 0.24, 0.24);
+      const toothOuter = sdEllipsoid(ax - 0.585, py + 0.48, pz - 0.19, 0.23, 0.23, 0.25);
+      d = smin(d, toothInner, 0.13);
+      d = smin(d, toothOuter, 0.14);
 
-      const notchCenter = sdCapsule(px, py, pz, 0.0, -0.96, 0.18, 0.0, -0.56, 0.86, 0.088);
-      const notchSide = sdCapsule(ax, py, pz, 0.43, -0.92, 0.10, 0.45, -0.49, 0.76, 0.084);
-      d = smax(d, -notchCenter, 0.036);
-      d = smax(d, -notchSide, 0.036);
+      const notchCenter = sdCapsule(px, py, pz, 0.0, -0.92, 0.44, 0.0, -0.56, 0.88, 0.082);
+      const notchSide = sdCapsule(ax, py, pz, 0.41, -0.88, 0.32, 0.44, -0.50, 0.78, 0.078);
+      d = smax(d, -notchCenter, 0.042);
+      d = smax(d, -notchSide, 0.042);
 
       return d;
     }
@@ -551,6 +551,7 @@
 
       const colors = new Float32Array(vCount * 3);
       const glowAttr = new Float32Array(vCount);
+      const interiorAttr = new Float32Array(vCount);
       const colWhite = new THREE.Color('#fbfaff');
       const colLav = new THREE.Color('#c2b2ea');
       const colRim = new THREE.Color('#9780ce');
@@ -571,8 +572,8 @@
         const dSocket = Math.min(dEye, dNose);
 
         const inCavity = 1 - smoothstep(0.015, 0.08, dCavity);
-        const inSocket = 1 - smoothstep(-0.01, 0.045, dSocket);
-        const isInterior = Math.max(inCavity, inSocket * smoothstep(0.008, 0.06, dOuter));
+        const inSocket = 1 - smoothstep(-0.01, 0.048, dSocket);
+        const isInterior = Math.max(inCavity, inSocket * smoothstep(0.004, 0.055, dOuter));
 
         const bottomGrad = 1 - smoothstep(-0.86, 0.06, py);
         const normalShade = 1 - smoothstep(-0.55, 0.25, ny);
@@ -592,8 +593,9 @@
         colors[i * 3 + 1] = cTmp.g;
         colors[i * 3 + 2] = cTmp.b;
 
-        const socketEdgeGlow = isInterior * (0.35 + 0.65 * (1 - deepFactor * 0.72));
+        const socketEdgeGlow = isInterior * (0.42 + 0.58 * (1 - deepFactor * 0.70));
         glowAttr[i] = socketEdgeGlow;
+        interiorAttr[i] = isInterior;
       }
 
       const geo = new THREE.BufferGeometry();
@@ -601,6 +603,7 @@
       geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.setAttribute('aGlow', new THREE.BufferAttribute(glowAttr, 1));
+      geo.setAttribute('aInterior', new THREE.BufferAttribute(interiorAttr, 1));
       geo.setIndex(indices);
       geo.computeBoundingSphere();
       return geo;
@@ -793,15 +796,15 @@
     scene.background = createBackdropTexture();
 
     const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
-    const camTarget = new THREE.Vector3(0, -0.34, 0);
+    const camTarget = new THREE.Vector3(0, -0.44, 0);
     function placeHeroCamera() {
       const aspect = innerWidth / innerHeight;
       const halfTan = Math.tan(THREE.MathUtils.degToRad(19));
       const dist = aspect < 1
-        ? Math.max(7.2, 4.9 / (aspect * 2 * halfTan))
-        : 7.15;
+        ? Math.max(7.6, 5.65 / (aspect * 2 * halfTan))
+        : 7.55;
       const az = THREE.MathUtils.degToRad(-26);
-      const el = THREE.MathUtils.degToRad(18);
+      const el = THREE.MathUtils.degToRad(19);
       const ce = Math.cos(el);
       camera.position.set(
         camTarget.x + dist * ce * Math.sin(az),
@@ -890,8 +893,8 @@
     rimLight.position.set(0.8, 4.2, -6.0);
     scene.add(rimLight);
 
-    const pentaLight = new THREE.PointLight(0x8822ee, 4.6, 6.0, 1.7);
-    pentaLight.position.set(0, -1.52, 0);
+    const pentaLight = new THREE.PointLight(0x8822ee, 4.4, 5.8, 1.7);
+    pentaLight.position.set(0, -1.42, 0);
     scene.add(pentaLight);
 
     const hemiLight = new THREE.HemisphereLight(0xe4dcff, 0x220644, 0.30);
@@ -922,13 +925,21 @@
       shader.uniforms.uGlowIntensity = glowUniforms.uGlowIntensity;
       shader.uniforms.uPulse = glowUniforms.uPulse;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+        .replace('#include <common>', '#include <common>\nattribute float aGlow;\nattribute float aInterior;\nvarying float vGlow;\nvarying float vInterior;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;\nvInterior = aInterior;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uGlowIntensity;\nuniform float uPulse;\nvarying float vGlow;')
+        .replace('#include <common>', '#include <common>\nuniform float uGlowIntensity;\nuniform float uPulse;\nvarying float vGlow;\nvarying float vInterior;')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.92, vInterior);'
+        )
+        .replace(
+          '#include <lights_physical_fragment>',
+          '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= (1.0 - vInterior);\n#endif'
+        )
         .replace(
           '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.24, 0.015, 0.62) * vGlow * uGlowIntensity * uPulse;'
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.28, 0.012, 0.72) * vGlow * uGlowIntensity * uPulse;'
         );
     };
 
@@ -954,6 +965,7 @@
     }
     outlineGeo.deleteAttribute('color');
     outlineGeo.deleteAttribute('aGlow');
+    outlineGeo.deleteAttribute('aInterior');
 
     const outlineMat = new THREE.MeshBasicMaterial({
       color: 0x9985cc,
@@ -973,8 +985,8 @@
     innerCore.position.set(0, 0.14, -0.02);
     skullGroup.add(innerCore);
 
-    const innerLight = new THREE.PointLight(0x6600cc, 2.2, 2.8, 1.9);
-    innerLight.position.set(0, 0.04, 0.10);
+    const innerLight = new THREE.PointLight(0x6600cc, 1.35, 2.4, 2.0);
+    innerLight.position.set(0, 0.06, 0.06);
     skullGroup.add(innerLight);
 
     const innerHalo = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -990,7 +1002,7 @@
     scene.add(innerHalo);
 
     const pentaGroup = new THREE.Group();
-    pentaGroup.position.y = -1.62;
+    pentaGroup.position.y = -1.52;
     scene.add(pentaGroup);
 
     const pentaTex = createPentagramTexture();
@@ -1093,17 +1105,24 @@
     skullGroup.add(lightningLight);
 
     const boltCoreMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xfff9b8).multiplyScalar(2.6),
+      color: new THREE.Color(0xffe600),
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      blending: THREE.NormalBlending
     });
     const boltGlowMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xffc400).multiplyScalar(1.85),
+      color: new THREE.Color(0xff8c00),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      opacity: 0.68
+    });
+    const boltAuraMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0xffcc00).multiplyScalar(1.25),
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      opacity: 0.65
+      opacity: 0.26
     });
 
     const activeBolts = [];
@@ -1122,22 +1141,41 @@
       return n;
     }
 
+    function isSolidSurface(p) {
+      return eyeSDF(p.x, p.y, p.z) > 0.035 && noseSDF(p.x, p.y, p.z) > 0.035 && p.y > -0.45;
+    }
+
     function buildBoltChain(startPoint, tangentDir, steps, stepLen, jitter, offset) {
       const pts = [];
       const cur = startPoint.clone();
       const dir = tangentDir.clone().normalize();
       const side = new THREE.Vector3();
+      const cand = new THREE.Vector3();
       const nrm = projectOuterSurface(cur, offset);
       pts.push(cur.clone());
 
       for (let i = 1; i <= steps; i++) {
         dir.addScaledVector(nrm, -dir.dot(nrm)).normalize();
         side.crossVectors(nrm, dir).normalize();
-        const j = (Math.random() * 2 - 1) * jitter;
-        const fwd = stepLen * (0.72 + Math.random() * 0.56);
-        cur.addScaledVector(dir, fwd).addScaledVector(side, j);
-        const nextN = projectOuterSurface(cur, offset + Math.random() * 0.012);
-        dir.addScaledVector(side, (Math.random() * 2 - 1) * 0.32);
+        let accepted = false;
+        let nextN = nrm;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const j = (Math.random() * 2 - 1) * jitter * (attempt === 0 ? 1 : 1.5);
+          const fwd = stepLen * (0.7 + Math.random() * 0.55);
+          cand.copy(cur).addScaledVector(dir, fwd).addScaledVector(side, j);
+          if (attempt > 0) {
+            cand.addScaledVector(side, (attempt % 2 === 0 ? 1 : -1) * stepLen * 0.65);
+          }
+          const testN = projectOuterSurface(cand, offset + Math.random() * 0.01);
+          if (isSolidSurface(cand)) {
+            cur.copy(cand);
+            nextN = testN;
+            accepted = true;
+            break;
+          }
+        }
+        if (!accepted) break;
+        dir.addScaledVector(side, (Math.random() * 2 - 1) * 0.42);
         dir.addScaledVector(nextN, -dir.dot(nextN)).normalize();
         nrm.copy(nextN);
         pts.push(cur.clone());
@@ -1145,46 +1183,79 @@
       return pts;
     }
 
+    function makeTaperedTube(curve, segs, maxRadius, radialSegs) {
+      const geo = new THREE.TubeGeometry(curve, segs, maxRadius, radialSegs, false);
+      const pos = geo.attributes.position;
+      const ring = radialSegs + 1;
+      const center = new THREE.Vector3();
+      const v = new THREE.Vector3();
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        curve.getPointAt(u, center);
+        const taper = Math.sin(u * Math.PI);
+        const s = 0.08 + 0.92 * Math.pow(taper, 0.55);
+        for (let j = 0; j < ring; j++) {
+          const idx = i * ring + j;
+          v.fromBufferAttribute(pos, idx).sub(center).multiplyScalar(s).add(center);
+          pos.setXYZ(idx, v.x, v.y, v.z);
+        }
+      }
+      pos.needsUpdate = true;
+      return geo;
+    }
+
     function addBoltMesh(pts, coreRadius, glowRadius, group) {
-      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.15);
+      if (pts.length < 2) return [];
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.02);
       const segs = Math.max(12, pts.length * 2);
-      const coreGeo = new THREE.TubeGeometry(curve, segs, coreRadius, 5, false);
-      const glowGeo = new THREE.TubeGeometry(curve, segs, glowRadius, 5, false);
+      const coreGeo = makeTaperedTube(curve, segs, coreRadius, 5);
+      const glowGeo = makeTaperedTube(curve, segs, glowRadius, 5);
+      const auraGeo = makeTaperedTube(curve, segs, glowRadius * 1.45, 5);
       const coreMesh = new THREE.Mesh(coreGeo, boltCoreMat.clone());
       const glowMesh = new THREE.Mesh(glowGeo, boltGlowMat.clone());
-      group.add(coreMesh, glowMesh);
-      return [coreMesh, glowMesh];
+      const auraMesh = new THREE.Mesh(auraGeo, boltAuraMat.clone());
+      group.add(auraMesh, glowMesh, coreMesh);
+      return [coreMesh, glowMesh, auraMesh];
     }
 
     function spawnLightning() {
       const holder = new THREE.Group();
-      const theta = Math.random() * Math.PI * 2;
-      const phi = 0.25 + Math.random() * 1.15;
-      const start = new THREE.Vector3(
-        Math.sin(phi) * Math.sin(theta) * 1.35,
-        Math.cos(phi) * 1.25 + 0.1,
-        Math.sin(phi) * Math.cos(theta) * 1.35
-      );
-      const startN = projectOuterSurface(start, 0.028);
+      const start = new THREE.Vector3();
+      let startN = new THREE.Vector3(0, 1, 0);
+      for (let tries = 0; tries < 18; tries++) {
+        const theta = Math.random() < 0.72
+          ? (Math.random() * 2 - 1) * Math.PI * 0.65
+          : Math.random() * Math.PI * 2;
+        const phi = 0.22 + Math.random() * 1.1;
+        start.set(
+          Math.sin(phi) * Math.sin(theta) * 1.35,
+          Math.cos(phi) * 1.25 + 0.12,
+          Math.sin(phi) * Math.cos(theta) * 1.35
+        );
+        startN = projectOuterSurface(start, 0.032);
+        if (isSolidSurface(start)) break;
+      }
       const randVec = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
       const dir = randVec.addScaledVector(startN, -randVec.dot(startN)).normalize();
 
       const steps = 14 + Math.floor(Math.random() * 10);
-      const pts = buildBoltChain(start, dir, steps, 0.11, 0.085, 0.026);
-      const meshes = addBoltMesh(pts, 0.011, 0.032, holder);
+      const pts = buildBoltChain(start, dir, steps, 0.11, 0.095, 0.028);
+      if (pts.length < 4) return;
+      const meshes = addBoltMesh(pts, 0.011, 0.022, holder);
 
       const branchCount = 1 + Math.floor(Math.random() * 2);
       for (let b = 0; b < branchCount; b++) {
-        const idx = 3 + Math.floor(Math.random() * (pts.length - 6));
+        if (pts.length < 7) break;
+        const idx = 2 + Math.floor(Math.random() * (pts.length - 5));
         const bStart = pts[idx].clone();
         const bPrev = pts[Math.max(0, idx - 1)];
         const bDir = bStart.clone().sub(bPrev).normalize();
         const bN = new THREE.Vector3();
         outerNormal(bStart.x, bStart.y, bStart.z, bN);
         const side = new THREE.Vector3().crossVectors(bN, bDir).normalize();
-        bDir.addScaledVector(side, (Math.random() > 0.5 ? 1 : -1) * (0.65 + Math.random() * 0.55)).normalize();
-        const bPts = buildBoltChain(bStart, bDir, 5 + Math.floor(Math.random() * 5), 0.085, 0.06, 0.024);
-        meshes.push(...addBoltMesh(bPts, 0.007, 0.021, holder));
+        bDir.addScaledVector(side, (Math.random() > 0.5 ? 1 : -1) * (0.7 + Math.random() * 0.55)).normalize();
+        const bPts = buildBoltChain(bStart, bDir, 5 + Math.floor(Math.random() * 5), 0.085, 0.075, 0.026);
+        meshes.push(...addBoltMesh(bPts, 0.008, 0.016, holder));
       }
 
       lightningGroup.add(holder);
@@ -1194,7 +1265,7 @@
         holder,
         meshes,
         life: 0,
-        duration: 0.11 + Math.random() * 0.11,
+        duration: 0.12 + Math.random() * 0.12,
         flickerSeed: Math.random() * 100
       });
     }
@@ -1453,13 +1524,13 @@
 
       const pulse = 0.90 + Math.sin(t * 2.1) * 0.12 + Math.sin(t * 4.7) * 0.04;
       glowUniforms.uPulse.value = pulse;
-      innerLight.intensity = 2.0 * params.innerGlow * pulse;
+      innerLight.intensity = 1.25 * params.innerGlow * pulse;
       innerCoreMat.color.setHex(0x3a0080).multiplyScalar(0.92 * pulse);
 
       pentaPlane.rotation.z = t * 0.14;
       outerRing.rotation.z = -t * 0.09;
       const pBreath = 0.92 + Math.sin(t * 1.35 - 0.6) * 0.08;
-      pentaLight.intensity = 4.6 * params.pentagramOpacity * pBreath;
+      pentaLight.intensity = 4.4 * params.pentagramOpacity * pBreath;
       beamMat.uniforms.uTime.value = t;
 
       const hp = 1.0 + Math.sin(t * 1.3) * 0.05;
@@ -1511,9 +1582,11 @@
         const flicker = Math.sin(t * 95 + b.flickerSeed) > -0.3 ? 1.0 : 0.25;
         const op = frac * flicker;
         for (let k = 0; k < b.meshes.length; k++) {
-          b.meshes[k].material.opacity = (k % 2 === 0 ? 1.0 : 0.65) * op;
+          const mod = k % 3;
+          const baseOp = mod === 0 ? 1.0 : mod === 1 ? 0.68 : 0.26;
+          b.meshes[k].material.opacity = baseOp * op;
         }
-        maxLight = Math.max(maxLight, op * 6.5);
+        maxLight = Math.max(maxLight, op * 3.8);
       }
       lightningLight.intensity = maxLight;
 
